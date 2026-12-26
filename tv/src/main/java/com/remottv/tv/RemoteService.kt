@@ -468,7 +468,7 @@ class RemoteService : Service() {
                 }
             }
             registrationListener = listener
-            nm.registerService(info, listener)
+            nm.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
         } catch (e: Exception) {
             ServerState.lastError = "NSD tidak tersedia: ${e.message}"
         }
