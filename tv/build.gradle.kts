@@ -15,18 +15,18 @@ android {
         versionName = "1.0.0"
     }
 
-    val ksPath = System.getenv("KEYSTORE_FILE")
-    val ksPassword = System.getenv("KEYSTORE_PASSWORD")
-    val ksAlias = System.getenv("KEY_ALIAS")
-    val keyPassword = System.getenv("KEY_PASSWORD")
+    val envKsPath = System.getenv("KEYSTORE_FILE")
+    val envKsPassword = System.getenv("KEYSTORE_PASSWORD")
+    val envKsAlias = System.getenv("KEY_ALIAS")
+    val envKeyPassword = System.getenv("KEY_PASSWORD")
 
     signingConfigs {
-        if (!ksPath.isNullOrBlank() && file(ksPath).exists() && !ksPassword.isNullOrBlank() && !ksAlias.isNullOrBlank()) {
+        if (!envKsPath.isNullOrBlank() && file(envKsPath).exists() && !envKsPassword.isNullOrBlank() && !envKsAlias.isNullOrBlank()) {
             create("release") {
-                storeFile = file(ksPath)
-                storePassword = ksPassword
-                keyAlias = ksAlias
-                keyPassword = keyPassword ?: ksPassword
+                storeFile = file(envKsPath)
+                storePassword = envKsPassword
+                keyAlias = envKsAlias
+                keyPassword = envKeyPassword ?: envKsPassword
             }
         }
     }
