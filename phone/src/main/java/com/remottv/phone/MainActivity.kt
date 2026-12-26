@@ -56,6 +56,9 @@ class MainActivity : AppCompatActivity() {
     private var remoteStatus: TextView? = null
     private var remoteAppsContainer: LinearLayout? = null
     private var remoteSubtitle: TextView? = null
+    private var toggleAllButton: Button? = null
+    private var appsSectionLabel: TextView? = null
+    private var showAllApps = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -138,6 +141,9 @@ class MainActivity : AppCompatActivity() {
         remoteStatus = null
         remoteAppsContainer = null
         remoteSubtitle = null
+        toggleAllButton = null
+        appsSectionLabel = null
+        showAllApps = false
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -534,11 +540,22 @@ class MainActivity : AppCompatActivity() {
 
         val closeAllBtn = makeButton("TUTUP SEMUA APLIKASI", Color.parseColor("#C0392B"), 70, 19f)
         closeAllBtn.setOnClickListener {
-            sendAction(device, token, "Menutup semua aplikasi...") { c -> c.closeAll(token) }
+            sendAction(device, token, "Menutup semua aplikasi...", reloadAfter = true) { c -> c.closeAll(token) }
         }
         val lpCloseAll = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpCloseAll.topMargin = dp(16)
         root.addView(closeAllBtn, lpCloseAll)
+
+        val toggleBtn = makeButton("Tampilkan Semua", Color.parseColor("#2A3A4A"), 48, 14f)
+        toggleBtn.setOnClickListener {
+            showAllApps = !showAllApps
+            updateToggleButton()
+            refreshAppsList(device, token)
+        }
+        val lpToggle = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lpToggle.topMargin = dp(8)
+        root.addView(toggleBtn, lpToggle)
+        toggleAllButton = toggleBtn
 
         val utilityRow = LinearLayout(this)
         utilityRow.orientation = LinearLayout.HORIZONTAL
@@ -552,7 +569,9 @@ class MainActivity : AppCompatActivity() {
         utilityRow.addView(changeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         root.addView(utilityRow, lpUtil)
 
-        root.addView(labelSection("Aplikasi di TV (${apps.size})"))
+        val section = labelSection("Aplikasi di TV (${apps.size})")
+        root.addView(section)
+        appsSectionLabel = section
 
         val appsContainer = LinearLayout(this)
         appsContainer.orientation = LinearLayout.VERTICAL
@@ -574,11 +593,26 @@ class MainActivity : AppCompatActivity() {
         return t
     }
 
+    private fun updateToggleButton() {
+        toggleAllButton?.text = if (showAllApps) "Hanya Running" else "Tampilkan Semua"
+        appsSectionLabel?.text = "Aplikasi di TV (${currentShownAppCount})"
+    }
+
+    private var currentShownAppCount: Int = 0
+
     private fun fillApps(apps: List<TvClient.AppInfo>) {
         val container = remoteAppsContainer ?: return
         container.removeAllViews()
+        currentShownAppCount = apps.size
+        toggleAllButton?.text = if (showAllApps) "Hanya Running" else "Tampilkan Semua"
+        appsSectionLabel?.text = "Aplikasi di TV (${apps.size})"
         if (apps.isEmpty()) {
-            val empty = tvLabel("Tidak ada aplikasi yang bisa dibuka di TV.", 14f, Color.parseColor("#9FB0C0"))
+            val text = if (showAllApps) {
+                "Tidak ada aplikasi yang bisa dibuka di TV."
+            } else {
+                "Tidak ada aplikasi yang kemungkinan berjalan. Tekan \"Tampilkan Semua\" untuk melihat seluruh aplikasi."
+            }
+            val empty = tvLabel(text, 14f, Color.parseColor("#9FB0C0"))
             empty.setPadding(0, dp(8), 0, dp(8))
             container.addView(empty)
             return
@@ -596,11 +630,26 @@ class MainActivity : AppCompatActivity() {
             lpCard.bottomMargin = dp(10)
             container.addView(card, lpCard)
 
+            val nameRow = LinearLayout(this)
+            nameRow.orientation = LinearLayout.HORIZONTAL
+            nameRow.gravity = Gravity.CENTER_VERTICAL
             val name = tvLabel(app.label, 18f, bold = true)
-            card.addView(name)
+            nameRow.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            if (app.active) {
+                val badge = tvLabel("Aktif", 12f, Color.parseColor("#2ECC71"), bold = true)
+                badge.background = roundedBg(Color.parseColor("#173F2A"), 8)
+                badge.setPadding(dp(8), dp(3), dp(8), dp(3))
+                nameRow.addView(badge)
+            } else if (app.stopped) {
+                val badge = tvLabel("Berhenti", 12f, Color.parseColor("#9FB0C0"), bold = true)
+                badge.background = roundedBg(Color.parseColor("#33404D"), 8)
+                badge.setPadding(dp(8), dp(3), dp(8), dp(3))
+                nameRow.addView(badge)
+            }
+            card.addView(nameRow)
 
             val pkg = tvLabel(app.packageName, 11f, Color.parseColor("#7F93A6"))
-            pkg.setPadding(0, 0, 0, dp(8))
+            pkg.setPadding(0, dp(2), 0, dp(8))
             card.addView(pkg)
 
             val row = LinearLayout(this)
@@ -614,7 +663,7 @@ class MainActivity : AppCompatActivity() {
             }
             val closeBtn = makeButton("TUTUP", Color.parseColor("#C0392B"), 60, 18f)
             closeBtn.setOnClickListener {
-                sendAction(device, token, "Menutup ${app.label}...") { c ->
+                sendAction(device, token, "Menutup ${app.label}...", reloadAfter = true) { c ->
                     c.close(token, app.packageName)
                 }
             }
@@ -632,6 +681,7 @@ class MainActivity : AppCompatActivity() {
         device: TvDevice,
         token: String,
         pendingMessage: String,
+        reloadAfter: Boolean = false,
         call: (TvClient) -> org.json.JSONObject
     ) {
         setRemoteStatus(pendingMessage)
@@ -641,12 +691,17 @@ class MainActivity : AppCompatActivity() {
                 val res = call(client)
                 val msg = res.optString("message", "")
                 val count = res.optInt("count", 0)
-                val done = when {
-                    msg.isNotBlank() -> msg
-                    count > 0 -> "$count aplikasi sedang ditutup satu per satu. Pantau layar TV."
-                    else -> "Perintah terkirim ✓"
+                if (reloadAfter) {
+                    postUi { setRemoteStatus("TV sedang memproses force stop... daftar akan dimuat ulang otomatis.") }
+                    waitForIdleAndReload(device, token)
+                } else {
+                    val done = when {
+                        msg.isNotBlank() -> msg
+                        count > 0 -> "$count aplikasi sedang ditutup satu per satu. Pantau layar TV."
+                        else -> "Perintah terkirim ✓"
+                    }
+                    postUi { setRemoteStatus(done) }
                 }
-                postUi { setRemoteStatus(done) }
             } catch (e: TvClient.ApiException) {
                 postUi {
                     if (e.apiCode == "unauthorized" || e.httpCode == 401) {
@@ -663,12 +718,56 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Dipanggil di thread executor setelah perintah tutup berhasil.
+     * Menunggu antrean ForceStopService di TV selesai (GET /api/state), lalu memuat ulang daftar.
+     */
+    private fun waitForIdleAndReload(device: TvDevice, token: String) {
+        try {
+            val client = TvClient(device.host, device.port)
+            Thread.sleep(1000L)
+            var idleCount = 0
+            for (i in 0 until 120) {
+                val st = client.state(token)
+                val busy = st.optBoolean("busy", false)
+                if (busy) {
+                    idleCount = 0
+                } else {
+                    idleCount++
+                    if (idleCount >= 2) break
+                }
+                Thread.sleep(700L)
+            }
+            Thread.sleep(500L)
+            val includeAll = showAllApps
+            val apps = client.listApps(token, includeAll)
+            postUi {
+                fillApps(apps)
+                remoteSubtitle?.text = "Terhubung ke ${device.name}\n${device.host}:${device.port} • ${apps.size} aplikasi"
+                setRemoteStatus("Daftar dimuat ulang setelah force stop ✓")
+            }
+        } catch (e: TvClient.ApiException) {
+            postUi {
+                if (e.apiCode == "unauthorized" || e.httpCode == 401) {
+                    prefs.edit().remove(tokenKey(device)).apply()
+                    showScanner()
+                } else {
+                    setRemoteStatus("Selesai, tetapi gagal memuat ulang: ${e.message}")
+                }
+            }
+        } catch (e: Exception) {
+            postUi { setRemoteStatus("Selesai, tetapi gagal memuat ulang: ${e.message}") }
+        }
+    }
+
     private fun refreshAppsList(device: TvDevice, token: String) {
         setRemoteStatus("Memuat ulang daftar aplikasi...")
+        val includeAll = showAllApps
         executor.execute {
             try {
-                val apps = TvClient(device.host, device.port).listApps(token)
+                val apps = TvClient(device.host, device.port).listApps(token, includeAll)
                 postUi {
+                    if (includeAll != showAllApps) return@postUi
                     fillApps(apps)
                     remoteSubtitle?.text = "Terhubung ke ${device.name}\n${device.host}:${device.port} • ${apps.size} aplikasi"
                     setRemoteStatus("Daftar aplikasi diperbarui ✓")

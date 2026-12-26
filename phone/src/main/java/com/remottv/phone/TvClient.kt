@@ -11,7 +11,13 @@ import java.net.URL
  */
 class TvClient(private val host: String, private val port: Int) {
 
-    data class AppInfo(val packageName: String, val label: String)
+    data class AppInfo(
+        val packageName: String,
+        val label: String,
+        val active: Boolean,
+        val stopped: Boolean,
+        val lastUsed: Long
+    )
 
     class ApiException(
         message: String,
@@ -26,19 +32,30 @@ class TvClient(private val host: String, private val port: Int) {
         return res.optString("token", "")
     }
 
-    fun listApps(token: String): List<AppInfo> {
-        val res = request("GET", "/api/apps", token, null)
+    fun listApps(token: String, includeAll: Boolean = false): List<AppInfo> {
+        val path = if (includeAll) "/api/apps?all=1" else "/api/apps"
+        val res = request("GET", path, token, null)
         val arr = res.optJSONArray("apps") ?: JSONArray()
         val out = ArrayList<AppInfo>()
         for (i in 0 until arr.length()) {
             val o = arr.optJSONObject(i) ?: continue
             val pkg = o.optString("package", "")
             if (pkg.isNotBlank()) {
-                out.add(AppInfo(pkg, o.optString("label", pkg)))
+                out.add(
+                    AppInfo(
+                        packageName = pkg,
+                        label = o.optString("label", pkg),
+                        active = o.optBoolean("active", false),
+                        stopped = o.optBoolean("stopped", false),
+                        lastUsed = o.optLong("lastUsed", 0L)
+                    )
+                )
             }
         }
         return out
     }
+
+    fun state(token: String): JSONObject = request("GET", "/api/state", token, null)
 
     fun action(token: String, action: String, pkg: String? = null): JSONObject {
         val body = JSONObject().put("action", action)

@@ -283,5 +283,11 @@ class ForceStopService : AccessibilityService() {
             val svc = instance ?: return false
             return svc.performGlobalAction(GLOBAL_ACTION_BACK)
         }
+
+        /** True selama antrean force stop masih diproses. */
+        fun isBusy(): Boolean {
+            val svc = instance ?: return false
+            return svc.busy
+        }
     }
 }

@@ -148,7 +148,9 @@ class RemoteService : Service() {
                 return
             }
             val method = parts[0].uppercase(Locale.ROOT)
-            val path = parts[1].substringBefore('?')
+            val target = parts[1]
+            val path = target.substringBefore('?')
+            val query = if (target.contains('?')) target.substringAfter('?') else ""
 
             val headers = HashMap<String, String>()
             var contentLength = 0
@@ -169,7 +171,7 @@ class RemoteService : Service() {
                 ""
             }
 
-            val response = route(method, path, headers, body)
+            val response = route(method, path, query, headers, body)
             writeJson(output, response.first, response.second)
         } catch (_: Exception) {
             try {
@@ -187,6 +189,7 @@ class RemoteService : Service() {
     private fun route(
         method: String,
         path: String,
+        query: String,
         headers: Map<String, String>,
         body: String
     ): Pair<Int, JSONObject> {
@@ -210,12 +213,32 @@ class RemoteService : Service() {
             return 401 to errorJson("Belum dipasangkan atau token tidak valid").put("code", "unauthorized")
         }
 
+        if (method == "GET" && path == "/api/state") {
+            return 200 to JSONObject()
+                .put("ok", true)
+                .put("busy", ForceStopService.isBusy())
+                .put("accessibility", ForceStopService.isReady())
+        }
+
         if (method == "GET" && path == "/api/apps") {
-            val arr = JSONArray()
-            for ((pkg, label) in listApps()) {
-                arr.put(JSONObject().put("package", pkg).put("label", label))
+            val includeAll = query.split('&').any {
+                it.equals("all=1", true) || it.equals("all=true", true)
             }
-            return 200 to JSONObject().put("ok", true).put("apps", arr)
+            val arr = JSONArray()
+            for (app in listApps(includeAll)) {
+                arr.put(
+                    JSONObject()
+                        .put("package", app.packageName)
+                        .put("label", app.label)
+                        .put("active", app.active)
+                        .put("stopped", app.stopped)
+                        .put("lastUsed", app.lastUsed)
+                )
+            }
+            return 200 to JSONObject()
+                .put("ok", true)
+                .put("showAll", includeAll)
+                .put("apps", arr)
         }
 
         if (method == "POST" && path == "/api/close") {
@@ -230,7 +253,7 @@ class RemoteService : Service() {
         }
 
         if (method == "POST" && path == "/api/close_all") {
-            val pkgs = listApps().map { it.first }
+            val pkgs = listApps(false).map { it.packageName }
             if (!ForceStopService.isReady()) {
                 return 409 to errorJson("Aksesibilitas belum aktif di TV").put("code", "accessibility_off")
             }
@@ -347,29 +370,8 @@ class RemoteService : Service() {
         }
     }
 
-    private fun listApps(): List<Pair<String, String>> {
-        val pm = packageManager
-        val intent = Intent(Intent.ACTION_MAIN, null)
-        intent.addCategory(Intent.CATEGORY_LAUNCHER)
-        val resolved = try {
-            pm.queryIntentActivities(intent, 0)
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val map = HashMap<String, String>()
-        for (ri in resolved) {
-            val pkg = ri.activityInfo?.packageName ?: continue
-            if (pkg == packageName) continue
-            val label = try {
-                ri.loadLabel(pm)?.toString() ?: pkg
-            } catch (_: Exception) {
-                pkg
-            }
-            if (!map.containsKey(pkg)) map[pkg] = label
-        }
-        return map.entries
-            .map { it.key to it.value }
-            .sortedBy { it.second.lowercase(Locale.ROOT) }
+    private fun listApps(includeAll: Boolean): List<TvApp> {
+        return AppRepository.loadApps(applicationContext, includeAll)
     }
 
     private fun parseJson(body: String): JSONObject {
