@@ -1,0 +1,27 @@
+# Gradle
+.gradle/
+build/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local Android SDK / IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Keystore & credentials — JANGAN pernah di-commit
+*.jks
+*.keystore
+*.p12
+keystore.properties
+credentials.txt
+signing/
+
+# Output
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.cxx/

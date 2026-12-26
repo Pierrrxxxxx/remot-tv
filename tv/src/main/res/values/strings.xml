@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Remot TV</string>
+    <string name="accessibility_label">Remot TV — Kontrol Aplikasi</string>
+    <string name="accessibility_description">Dipakai untuk membuka halaman Info aplikasi lalu menekan tombol Force stop secara otomatis saat diminta dari HP.</string>
+    <string name="channel_name">Server Remote</string>
+    <string name="channel_desc">Menjaga server remote tetap berjalan</string>
+</resources>
