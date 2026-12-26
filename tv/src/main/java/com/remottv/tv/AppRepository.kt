@@ -179,7 +179,7 @@ object AppRepository {
             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             val services = am.getRunningServices(Int.MAX_VALUE) ?: return out
             for (rs in services) {
-                val pkg = rs.service?.packageName ?: rs.serviceInfo?.packageName ?: continue
+                val pkg = rs.service?.packageName ?: continue
                 out.add(pkg)
             }
         } catch (_: Exception) {
