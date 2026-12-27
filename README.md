@@ -24,6 +24,8 @@ Semua build dilakukan lewat **GitHub Actions**. Jangan jalankan Gradle di lokal.
 - Kanan (~30%): panel info sekunder ringkas — nama TV, alamat IP:port, PIN lebih kecil + tombol **PIN Baru**, status **Aksesibilitas**, status **Akses penggunaan**, dan **Cek update**.
   - Tombol **Aktifkan Aksesibilitas** hanya tampil bila layanan belum aktif; tombol **Pengaturan Usage Access** hanya tampil bila izin belum aktif.
   - Panel dibungkus ScrollView sehingga tidak terpotong di layar 960x540 dp.
+- Immersive fullscreen sticky (dipasang lagi saat window kembali fokus), layout mengisi seluruh layar dan menangani insets system bar + notch. Grid dan panel kanan memanjang sampai bawah dengan `clipToPadding=false`, panel kanan bisa di-scroll, item terakhir selalu terlihat utuh.
+- Immersive fullscreen sticky (dipasang lagi saat window kembali fokus), layout mengisi seluruh layar dan menangani insets system bar + notch. Grid dan panel kanan memanjang sampai bawah dengan `clipToPadding=false`, panel kanan bisa di-scroll, item terakhir selalu terlihat utuh.
 - Fokus D-pad terlihat jelas (border terang) dan berpindah dari baris tombol ke grid dan ke panel kanan. Fokus awal di tombol utama.
 
 **Force stop otomatis (`ForceStopService`, AccessibilityService):**
@@ -57,7 +59,7 @@ Semua build dilakukan lewat **GitHub Actions**. Jangan jalankan Gradle di lokal.
 - Otomatis maksimal sekali sehari + tombol manual **Cek update**.
 - Membandingkan versi, mengunduh aset `remot-tv.apk`, memasang lewat **FileProvider** dengan konfirmasi user.
 - Android 7 (API 24–25): langsung ke package installer. Android 8+: meminta izin `REQUEST_INSTALL_PACKAGES` lewat halaman "Install unknown apps".
-- Kegagalan jaringan/rate limit ditangkap dan ditampilkan sebagai pesan, tidak crash.
+- Kegagalan jaringan/rate limit ditangkap dan ditampilkan sebagai pesan, tidak crash. Jika rilis belum ada (HTTP 404), ditampilkan "Belum ada rilis".
 
 **Auto-start service** setelah reboot / update aplikasi (`BootReceiver`).
 
@@ -122,7 +124,7 @@ Trigger: push ke `main`, push tag `v*`, dan `workflow_dispatch`.
 Langkah:
 1. Checkout, JDK 17, Gradle 8.7.
 2. Decode keystore dari secret `KEYSTORE_BASE64` ke file sementara runner.
-3. `gradle :tv:assembleRelease :phone:assembleRelease --no-daemon`.
+3. `gradle :tv:assembleRelease :phone:assembleRelease --no-daemon` dengan R8 (`isMinifyEnabled = true`, `isShrinkResources = true`, `proguard-android-optimize.txt` + `proguard-rules.pro`, `isDebuggable = false`). Ikon aplikasi TV dimuat async dengan cache `LruCache`.
 4. Salin APK menjadi `remot-tv.apk` dan `remot-phone.apk`, lalu upload artifact `remot-tv-tv-apk` dan `remot-tv-phone-apk`.
 5. Jika ref adalah tag `v*`: membuat/memperbarui **GitHub Release** dengan kedua APK sebagai aset (butuh `permissions: contents: write`; memakai `GITHUB_TOKEN` bawaan Actions, bukan token di APK).
 

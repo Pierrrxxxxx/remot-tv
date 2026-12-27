@@ -1091,6 +1091,12 @@ class MainActivity : AppCompatActivity() {
                         showUpdateDialog(checker, info)
                     }
                 }
+            } catch (e: UpdateChecker.NoReleaseException) {
+                postUi {
+                    val msg = "Belum ada rilis"
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                    if (scannerStatus?.text == "Mengecek update...") scannerStatus?.text = msg
+                }
             } catch (e: Exception) {
                 postUi {
                     val msg = "Gagal cek update: ${e.message ?: "tidak ada koneksi"}"

@@ -34,6 +34,14 @@ class AppGridAdapter(
         notifyDataSetChanged()
     }
 
+    /** Update satu ikon tanpa rebind penuh (fokus D-pad tidak terganggu). */
+    fun updateIcon(pkg: String, icon: android.graphics.drawable.Drawable) {
+        val idx = apps.indexOfFirst { it.packageName == pkg }
+        if (idx < 0) return
+        apps = apps.mapIndexed { i, app -> if (i == idx) app.copy(icon = icon) else app }
+        notifyItemChanged(idx, PAYLOAD_ICON)
+    }
+
     override fun getItemCount(): Int = apps.size
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -83,6 +91,15 @@ class AppGridAdapter(
         return VH(root, icon, name, check)
     }
 
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty()) {
+            val app = apps.getOrNull(position) ?: return
+            if (app.icon != null) holder.icon.setImageDrawable(app.icon)
+            return
+        }
+        onBindViewHolder(holder, position)
+    }
+
     override fun onBindViewHolder(holder: VH, position: Int) {
         val app = apps[position]
         val ctx = holder.root.context
@@ -107,6 +124,10 @@ class AppGridAdapter(
             )
             activity.onGridFocusChanged(hasFocus, app.label)
         }
+    }
+
+    private companion object {
+        const val PAYLOAD_ICON = "icon"
     }
 
     private fun dp(v: Int): Int =

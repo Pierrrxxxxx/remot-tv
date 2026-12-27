@@ -25,6 +25,9 @@ class UpdateChecker(private val ctx: Context) {
 
     data class Info(val version: String, val url: String, val notes: String)
 
+    /** Rilis belum ada di GitHub (HTTP 404). */
+    class NoReleaseException : Exception("Belum ada rilis")
+
     private val prefs = ctx.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
 
     fun currentVersion(): String = try {
@@ -173,6 +176,7 @@ class UpdateChecker(private val ctx: Context) {
         }
         try {
             val code = conn.responseCode
+            if (code == 404) throw NoReleaseException()
             if (code != 200) throw IllegalStateException("HTTP $code")
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {

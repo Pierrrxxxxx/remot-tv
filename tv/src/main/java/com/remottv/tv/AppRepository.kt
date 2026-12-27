@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Process
 import android.provider.Settings
+import android.util.LruCache
 import android.view.inputmethod.InputMethodManager
 
 /**
@@ -34,6 +35,38 @@ data class TvApp(
     val lastUsed: Long
 )
 
+/**
+ * Cache ikon aplikasi di memori (LruCache). Ikon dimuat di background thread oleh pemanggil
+ * (UI TV memakai iconExecutor) lalu disimpan di sini agar daftar berikutnya instan.
+ */
+object AppIconCache {
+    private val cache = object : LruCache<String, Drawable>(160) {}
+
+    fun peek(pkg: String): Drawable? = try {
+        synchronized(cache) { cache.get(pkg) }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun put(pkg: String, icon: Drawable) {
+        try {
+            synchronized(cache) { cache.put(pkg, icon) }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun load(context: Context, pkg: String): Drawable? {
+        peek(pkg)?.let { return it }
+        val d = try {
+            context.packageManager.getApplicationIcon(pkg)
+        } catch (_: Exception) {
+            null
+        }
+        if (d != null) put(pkg, d)
+        return d
+    }
+}
+
 object AppRepository {
 
     fun hasUsageAccess(context: Context): Boolean {
@@ -49,6 +82,8 @@ object AppRepository {
             false
         }
     }
+
+    fun loadIcon(context: Context, pkg: String): Drawable? = AppIconCache.load(context, pkg)
 
     fun loadApps(context: Context, includeAll: Boolean): List<TvApp> {
         val pm = context.packageManager
@@ -85,11 +120,8 @@ object AppRepository {
             val stopped = (ai.flags and ApplicationInfo.FLAG_STOPPED) != 0
             if (stopped && !includeAll) continue
 
-            val icon = try {
-                ri.loadIcon(pm)
-            } catch (_: Exception) {
-                null
-            }
+            // Ikon diambil dari cache bila ada; pemuatan async dilakukan oleh pemanggil.
+            val icon = AppIconCache.peek(pkg)
             result[pkg] = TvApp(
                 packageName = pkg,
                 label = label,

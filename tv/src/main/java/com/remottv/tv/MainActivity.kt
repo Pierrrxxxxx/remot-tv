@@ -18,6 +18,11 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -66,6 +71,10 @@ class MainActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    private val iconExecutor = Executors.newFixedThreadPool(2)
+
+    private var rootView: View? = null
+    private val iconRequested = HashSet<String>()
 
     private val refresher = object : Runnable {
         override fun run() {
@@ -94,6 +103,14 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Immersive fullscreen: layout menggambar di seluruh layar, termasuk area notch.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        hideSystemBars()
         setContentView(buildUi())
         requestNotificationPermissionIfNeeded()
         startRemoteService()
@@ -159,6 +176,10 @@ class MainActivity : AppCompatActivity() {
                         showUpdateDialog(checker, info, auto = false)
                     }
                 }
+            } catch (e: UpdateChecker.NoReleaseException) {
+                handler.post {
+                    if (!isFinishing && !isDestroyed) actionStatus.text = "Belum ada rilis"
+                }
             } catch (e: Exception) {
                 handler.post {
                     if (!isFinishing && !isDestroyed) actionStatus.text = "Gagal cek update: ${e.message ?: "tidak ada koneksi"}"
@@ -206,12 +227,38 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         handler.removeCallbacks(refresher)
         executor.shutdownNow()
+        iconExecutor.shutdownNow()
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
+        hideSystemBars()
         refreshSide()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
+        try {
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } catch (_: Exception) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                )
+        }
     }
 
     // ------------------------------------------------------------ UI helpers
@@ -267,8 +314,9 @@ class MainActivity : AppCompatActivity() {
     private fun buildUi(): View {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.HORIZONTAL
+        root.fitsSystemWindows = false
         root.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
-        root.setPadding(dp(24), dp(18), dp(24), dp(18))
+        rootView = root
 
         // ------------------------------------------------------ kiri: area utama (70%)
         val left = LinearLayout(this)
@@ -346,7 +394,7 @@ class MainActivity : AppCompatActivity() {
         grid.setHasFixedSize(true)
         grid.setBackgroundColor(Color.TRANSPARENT)
         grid.clipToPadding = false
-        grid.setPadding(0, dp(10), 0, dp(4))
+        grid.setPadding(0, dp(10), 0, dp(18))
         grid.isFocusable = true
         grid.isFocusableInTouchMode = true
         grid.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
@@ -369,7 +417,9 @@ class MainActivity : AppCompatActivity() {
         // ------------------------------------------------------ kanan: panel info sekunder (30%)
         val sideScroll = ScrollView(this)
         sideScroll.isFillViewport = true
+        sideScroll.clipToPadding = false
         sideScroll.setVerticalScrollBarEnabled(false)
+        sideScroll.setPadding(0, 0, 0, dp(18))
         root.addView(sideScroll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.62f))
 
         val side = LinearLayout(this)
@@ -429,6 +479,17 @@ class MainActivity : AppCompatActivity() {
         btnUpdate.setOnClickListener { manualCheckUpdate() }
         side.addView(btnUpdate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
+        // Insets system bar + notch diterapkan lewat listener; padding bawah ada di grid & panel.
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(dp(24) + bars.left, dp(18) + bars.top, dp(24) + bars.right, 0)
+            grid.setPadding(0, dp(10), 0, dp(18) + bars.bottom)
+            sideScroll.setPadding(0, 0, 0, dp(18) + bars.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
         // Fokus awal D-pad ke tombol utama setelah view terpasang.
         root.post { if (!hasWindowFocus() || currentFocus == null) btnCloseSelected.requestFocus() }
         return root
@@ -471,6 +532,7 @@ class MainActivity : AppCompatActivity() {
                 currentApps = apps
                 selected.retainAll(apps.map { it.packageName }.toSet())
                 renderApps()
+                loadIconsAsync(apps)
                 val mode = if (showAll) "semua" else "berjalan"
                 val sortInfo = if (usageOk) "urutan pemakaian" else "urutan default"
                 listStatus.text = "${apps.size} $mode · $sortInfo"
@@ -484,6 +546,33 @@ class MainActivity : AppCompatActivity() {
         gridAdapter.submit(currentApps, selected)
         emptyView.visibility = if (currentApps.isEmpty()) View.VISIBLE else View.GONE
         grid.visibility = if (currentApps.isEmpty()) View.INVISIBLE else View.VISIBLE
+    }
+
+    /** Muat ikon aplikasi secara async (cache di AppIconCache), lalu update item tanpa mengganggu fokus. */
+    private fun loadIconsAsync(apps: List<TvApp>) {
+        for (app in apps) {
+            if (app.icon != null) continue
+            val pkg = app.packageName
+            val cached = AppIconCache.peek(pkg)
+            if (cached != null) {
+                currentApps = currentApps.map { if (it.packageName == pkg) it.copy(icon = cached) else it }
+                gridAdapter.updateIcon(pkg, cached)
+                continue
+            }
+            if (!iconRequested.add(pkg)) continue
+            iconExecutor.execute {
+                val d = AppRepository.loadIcon(applicationContext, pkg)
+                handler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (d != null) {
+                        currentApps = currentApps.map { if (it.packageName == pkg) it.copy(icon = d) else it }
+                        gridAdapter.updateIcon(pkg, d)
+                    } else {
+                        iconRequested.remove(pkg)
+                    }
+                }
+            }
+        }
     }
 
     private fun toggleApp(app: TvApp) {
