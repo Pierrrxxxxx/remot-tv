@@ -31,7 +31,8 @@ Semua build dilakukan lewat **GitHub Actions**. Tidak perlu menjalankan Gradle d
 - **Mode mandiri tanpa HP**: layar utama dua panel:
   - Panel kiri: daftar aplikasi yang kemungkinan berjalan lengkap dengan ikon, multi-select lewat D-pad (tekan OK untuk menandai `[✓]`), tombol **Tutup Terpilih (N)**, **Tutup Semua**, **Tampilkan Semua / Hanya Running**, **Izin Usage Access**, **Muat Ulang**.
   - Peringatan merah + tombol **Buka Pengaturan Aksesibilitas** selalu tampil bila AccessibilityService belum aktif.
-  - Panel samping: nama TV, alamat IP:port, PIN 6 digit besar, tombol **Buat PIN Baru**, status aksesibilitas, tombol **Aktifkan Aksesibilitas**, dan panduan.
+  - Panel samping: nama TV, alamat IP:port, PIN 6 digit besar, tombol **Buat PIN Baru**, status aksesibilitas, tombol **Aktifkan Aksesibilitas**, status **Usage Access** (AKTIF/BELUM AKTIF), tombol **Buka Pengaturan Usage Access** (`Settings.ACTION_USAGE_ACCESS_SETTINGS`), dan panduan.
+  - Manifest `tv` mendeklarasikan `android.permission.PACKAGE_USAGE_STATS` (izin khusus yang diberikan pengguna lewat halaman Usage Access, bukan dialog runtime). Jika halaman pengaturan itu tidak tersedia, aplikasi menampilkan pesan dan tidak crash.
 - **Daftar aplikasi cerdas** (dipakai bersama oleh layar TV dan endpoint HP, lihat `AppRepository.kt`):
   - Default membuang paket dengan `ApplicationInfo.FLAG_STOPPED` (hanya yang kemungkinan berjalan).
   - Aplikasi ditandai **Aktif** jika package-nya muncul di `ActivityManager.getRunningServices`.

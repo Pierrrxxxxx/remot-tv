@@ -23,6 +23,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -39,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sideAddress: TextView
     private lateinit var sidePin: TextView
     private lateinit var sideAccessibility: TextView
+    private lateinit var sideUsage: TextView
+    private var lastUsageAccess: Boolean? = null
     private lateinit var warningPanel: LinearLayout
     private lateinit var listStatus: TextView
     private lateinit var actionStatus: TextView
@@ -57,6 +60,17 @@ class MainActivity : AppCompatActivity() {
     private val refresher = object : Runnable {
         override fun run() {
             refreshSide()
+            val usageNow = AppRepository.hasUsageAccess(this@MainActivity)
+            val prevUsage = lastUsageAccess
+            if (prevUsage != null && prevUsage != usageNow) {
+                actionStatus.text = if (usageNow) {
+                    "Izin Usage Access aktif — memuat ulang urutan berdasarkan pemakaian."
+                } else {
+                    "Izin Usage Access nonaktif — kembali ke urutan default."
+                }
+                loadAppsAsync()
+            }
+            lastUsageAccess = usageNow
             val busy = ForceStopService.isBusy()
             if (wasBusy && !busy) {
                 wasBusy = false
@@ -294,6 +308,20 @@ class MainActivity : AppCompatActivity() {
         btnAccess.setOnClickListener { openAccessibilitySettings() }
         side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        val usageLabel = smallLabel("STATUS USAGE ACCESS")
+        usageLabel.setPadding(0, dp(14), 0, dp(2))
+        side.addView(usageLabel)
+
+        sideUsage = TextView(this)
+        sideUsage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        sideUsage.setTypeface(Typeface.DEFAULT_BOLD)
+        sideUsage.setPadding(0, 0, 0, dp(6))
+        side.addView(sideUsage)
+
+        val btnSideUsage = makeButton("Buka Pengaturan Usage Access", 48, 14f)
+        btnSideUsage.setOnClickListener { openUsageAccessSettings() }
+        side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         val guide = TextView(this)
         guide.text = "PANDUAN\n" +
             "1. Tekan \"Aktifkan Aksesibilitas\", pilih \"Remot TV — Kontrol Aplikasi\", lalu aktifkan.\n" +
@@ -511,6 +539,14 @@ class MainActivity : AppCompatActivity() {
             sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.danger))
         }
         warningPanel.visibility = if (enabled && ready) View.GONE else View.VISIBLE
+
+        if (AppRepository.hasUsageAccess(this)) {
+            sideUsage.text = "AKTIF ✓ — daftar diurutkan berdasarkan pemakaian terakhir"
+            sideUsage.setTextColor(ContextCompat.getColor(this, R.color.accent))
+        } else {
+            sideUsage.text = "BELUM AKTIF — urutan default (Aktif lalu nama)"
+            sideUsage.setTextColor(Color.parseColor("#F1C40F"))
+        }
     }
 
     private fun isAccessibilityEnabled(): Boolean {
@@ -543,14 +579,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openUsageAccessSettings() {
+        val unavailable = "Halaman Usage Access tidak tersedia di perangkat ini. Urutan default tetap dipakai."
         try {
             val i = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(i)
         } catch (_: ActivityNotFoundException) {
-            actionStatus.text = "Menu Usage Access tidak tersedia di perangkat ini."
+            actionStatus.text = unavailable
+            Toast.makeText(this, unavailable, Toast.LENGTH_LONG).show()
         } catch (_: Exception) {
-            actionStatus.text = "Menu Usage Access tidak tersedia di perangkat ini."
+            actionStatus.text = unavailable
+            Toast.makeText(this, unavailable, Toast.LENGTH_LONG).show()
         }
     }
 
