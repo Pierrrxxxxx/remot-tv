@@ -117,14 +117,20 @@ class MainActivity : AppCompatActivity() {
         return g
     }
 
-    private fun makeButton(label: String, heightDp: Int = 56, textSizeSp: Float = 16f): Button {
+    private fun makeButton(
+        label: String,
+        heightDp: Int = 56,
+        textSizeSp: Float = 16f,
+        style: Int = R.drawable.btn_bg,
+        textColor: Int = R.color.text
+    ): Button {
         val b = Button(this)
         b.text = label
-        b.setTextColor(ContextCompat.getColor(this, R.color.text))
+        b.setTextColor(ContextCompat.getColor(this, textColor))
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
-        b.background = ContextCompat.getDrawable(this, R.drawable.btn_bg)
+        b.background = ContextCompat.getDrawable(this, style)
         b.isFocusable = true
         b.isClickable = true
         b.minHeight = dp(heightDp)
@@ -137,93 +143,95 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.HORIZONTAL
         root.setBackgroundColor(ContextCompat.getColor(this, R.color.bg))
-        root.setPadding(dp(24), dp(18), dp(24), dp(18))
+        root.setPadding(dp(48), dp(36), dp(48), dp(36))
 
         // ------------------------------------------------------ panel kiri
         val left = LinearLayout(this)
         left.orientation = LinearLayout.VERTICAL
         val lpLeft = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-        lpLeft.marginEnd = dp(16)
+        lpLeft.marginEnd = dp(32)
         root.addView(left, lpLeft)
 
         val title = TextView(this)
         title.text = "Remot TV"
         title.setTextColor(ContextCompat.getColor(this, R.color.text))
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
         title.setTypeface(Typeface.DEFAULT_BOLD)
         left.addView(title)
 
         val subtitle = TextView(this)
-        subtitle.text = "Pilih aplikasi dengan OK pada remote D-pad, lalu tekan Tutup Terpilih."
+        subtitle.text = "Tekan OK untuk memilih aplikasi"
         subtitle.setTextColor(ContextCompat.getColor(this, R.color.text_dim))
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        subtitle.setPadding(0, 0, 0, dp(8))
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        subtitle.setPadding(0, 0, 0, dp(20))
         left.addView(subtitle)
 
         // Peringatan aksesibilitas + tombol pengaturan.
         warningPanel = LinearLayout(this)
         warningPanel.orientation = LinearLayout.VERTICAL
         warningPanel.background = ContextCompat.getDrawable(this, R.drawable.warning_bg)
-        warningPanel.setPadding(dp(14), dp(10), dp(14), dp(10))
+        warningPanel.setPadding(dp(20), dp(14), dp(20), dp(14))
         val warnText = TextView(this)
         warnText.text = "Aksesibilitas belum aktif. Tombol Tutup tidak akan bekerja sampai layanan ini diaktifkan."
-        warnText.setTextColor(Color.parseColor("#FFD5D0"))
-        warnText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        warnText.setTextColor(ContextCompat.getColor(this, R.color.danger_text))
+        warnText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
         warnText.setTypeface(Typeface.DEFAULT_BOLD)
         warningPanel.addView(warnText)
-        val warnBtn = makeButton("Buka Pengaturan Aksesibilitas", 46, 14f)
+        val warnBtn = makeButton("Buka Pengaturan Aksesibilitas", 52, 15f)
         warnBtn.setOnClickListener { openAccessibilitySettings() }
         val lpWarnBtn = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpWarnBtn.topMargin = dp(8)
+        lpWarnBtn.topMargin = dp(10)
         warningPanel.addView(warnBtn, lpWarnBtn)
         val lpWarn = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpWarn.bottomMargin = dp(8)
+        lpWarn.bottomMargin = dp(14)
         left.addView(warningPanel, lpWarn)
 
         // Baris tombol aksi utama.
         val row1 = LinearLayout(this)
         row1.orientation = LinearLayout.HORIZONTAL
-        btnCloseSelected = makeButton("Tutup Terpilih (0)", 58, 17f)
+        btnCloseSelected = makeButton("Tutup Terpilih (0)", 68, 20f, R.drawable.btn_bg_accent, R.color.on_accent)
         btnCloseSelected.setOnClickListener { closeSelected() }
-        val btnCloseAll = makeButton("Tutup Semua", 58, 17f)
+        val btnCloseAll = makeButton("Tutup Semua", 68, 20f, R.drawable.btn_danger, R.color.danger_text)
         btnCloseAll.setOnClickListener { closeAll() }
-        row1.addView(btnCloseSelected, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        row1.addView(btnCloseSelected, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
         row1.addView(btnCloseAll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         left.addView(row1)
 
         // Baris filter & utilitas.
         val row2 = LinearLayout(this)
         row2.orientation = LinearLayout.HORIZONTAL
+        row2.gravity = Gravity.CENTER_VERTICAL
         val lpRow2 = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpRow2.topMargin = dp(8)
-        btnToggleAll = makeButton("Tampilkan Semua", 48, 14f)
+        lpRow2.topMargin = dp(14)
+        btnToggleAll = makeButton("Tampilkan Semua", 52, 15f)
         btnToggleAll.setOnClickListener {
             showAll = !showAll
             selected.clear()
             updateSelectionButton()
             loadAppsAsync()
         }
-        val btnUsage = makeButton("Izin Usage Access", 48, 14f)
+        val btnUsage = makeButton("Izin Usage Access", 52, 15f)
         btnUsage.setOnClickListener { openUsageAccessSettings() }
-        val btnRefresh = makeButton("Muat Ulang", 48, 14f)
+        val btnRefresh = makeButton("Muat Ulang", 52, 15f)
         btnRefresh.setOnClickListener {
             actionStatus.text = "Memuat ulang daftar..."
             loadAppsAsync()
         }
-        row2.addView(btnToggleAll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-        row2.addView(btnUsage, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        row2.addView(btnToggleAll, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
+        row2.addView(btnUsage, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
         row2.addView(btnRefresh, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         left.addView(row2, lpRow2)
 
         listStatus = TextView(this)
         listStatus.setTextColor(ContextCompat.getColor(this, R.color.text_dim))
-        listStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-        listStatus.setPadding(0, dp(8), 0, dp(4))
+        listStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        listStatus.gravity = Gravity.END
+        listStatus.setPadding(0, dp(10), 0, dp(4))
         left.addView(listStatus)
 
         actionStatus = TextView(this)
         actionStatus.setTextColor(ContextCompat.getColor(this, R.color.accent))
-        actionStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        actionStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         actionStatus.setTypeface(Typeface.DEFAULT_BOLD)
         actionStatus.setPadding(0, 0, 0, dp(6))
         actionStatus.text = ""
@@ -238,89 +246,98 @@ class MainActivity : AppCompatActivity() {
 
         // ------------------------------------------------------ panel kanan (samping)
         val sideScroll = ScrollView(this)
-        val lpSide = LinearLayout.LayoutParams(dp(330), ViewGroup.LayoutParams.MATCH_PARENT)
+        val lpSide = LinearLayout.LayoutParams(dp(360), ViewGroup.LayoutParams.MATCH_PARENT)
         root.addView(sideScroll, lpSide)
 
         val side = LinearLayout(this)
         side.orientation = LinearLayout.VERTICAL
-        side.setPadding(dp(18), dp(16), dp(18), dp(16))
-        side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 14, Color.parseColor("#3A4C5E"))
+        side.setPadding(dp(24), dp(20), dp(24), dp(20))
+        side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 32)
         sideScroll.addView(side)
 
-        val infoTitle = TextView(this)
-        infoTitle.text = "INFO KONEKSI"
-        infoTitle.setTextColor(ContextCompat.getColor(this, R.color.accent))
-        infoTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        infoTitle.setTypeface(Typeface.DEFAULT_BOLD)
-        side.addView(infoTitle)
+        side.addView(smallLabel("Hubungkan HP ke"))
 
         sideName = TextView(this)
         sideName.setTextColor(ContextCompat.getColor(this, R.color.text))
-        sideName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        sideName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
         sideName.setTypeface(Typeface.DEFAULT_BOLD)
-        sideName.setPadding(0, dp(4), 0, dp(8))
         side.addView(sideName)
 
-        side.addView(smallLabel("Alamat server (untuk input manual di HP)"))
         sideAddress = TextView(this)
         sideAddress.setTextColor(ContextCompat.getColor(this, R.color.accent))
-        sideAddress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        sideAddress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
         sideAddress.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
         sideAddress.setTextIsSelectable(true)
-        sideAddress.setPadding(0, dp(2), 0, dp(10))
+        sideAddress.setPadding(0, dp(2), 0, dp(16))
         side.addView(sideAddress)
 
-        side.addView(smallLabel("PIN PAIRING (6 DIGIT)"))
+        val pinBox = LinearLayout(this)
+        pinBox.orientation = LinearLayout.VERTICAL
+        pinBox.gravity = Gravity.CENTER_HORIZONTAL
+        pinBox.setPadding(dp(16), dp(16), dp(16), dp(16))
+        pinBox.background = roundedBg(ContextCompat.getColor(this, R.color.avatar), 28)
+        val pinLabel = smallLabel("PIN pairing")
+        pinLabel.gravity = Gravity.CENTER
+        pinBox.addView(pinLabel)
         sidePin = TextView(this)
         sidePin.setTextColor(ContextCompat.getColor(this, R.color.text))
-        sidePin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 36f)
+        sidePin.setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
         sidePin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
         sidePin.gravity = Gravity.CENTER
-        sidePin.setPadding(0, dp(6), 0, dp(2))
-        side.addView(sidePin)
-
+        sidePin.setPadding(0, dp(4), 0, dp(4))
+        pinBox.addView(sidePin)
         val pinHint = TextView(this)
-        pinHint.text = "PIN berganti otomatis setelah dipakai pairing. Untuk memakai TV tanpa HP, PIN tidak diperlukan."
+        pinHint.text = "Berganti otomatis setelah dipakai"
         pinHint.setTextColor(ContextCompat.getColor(this, R.color.text_dim))
-        pinHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        pinHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         pinHint.gravity = Gravity.CENTER
-        pinHint.setPadding(0, 0, 0, dp(8))
-        side.addView(pinHint)
+        pinBox.addView(pinHint)
+        side.addView(pinBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
 
-        val btnPin = makeButton("Buat PIN Baru", 48, 14f)
+        val btnPin = makeButton("Buat PIN baru", 56, 16f)
         btnPin.setOnClickListener {
             ServerState.newPin()
             refreshSide()
         }
-        side.addView(btnPin, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(btnPin, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
 
-        val accessLabel = smallLabel("STATUS AKSESIBILITAS")
-        accessLabel.setPadding(0, dp(14), 0, dp(2))
-        side.addView(accessLabel)
-
+        val accessCard = LinearLayout(this)
+        accessCard.orientation = LinearLayout.VERTICAL
+        accessCard.setPadding(dp(16), dp(14), dp(16), dp(14))
+        accessCard.background = roundedBg(ContextCompat.getColor(this, R.color.panel_strong), 22)
+        val accessTitle = TextView(this)
+        accessTitle.text = "Aksesibilitas"
+        accessTitle.setTextColor(ContextCompat.getColor(this, R.color.text))
+        accessTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        accessTitle.setTypeface(Typeface.DEFAULT_BOLD)
+        accessCard.addView(accessTitle)
         sideAccessibility = TextView(this)
-        sideAccessibility.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        sideAccessibility.setTypeface(Typeface.DEFAULT_BOLD)
-        sideAccessibility.setPadding(0, 0, 0, dp(6))
-        side.addView(sideAccessibility)
+        sideAccessibility.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        accessCard.addView(sideAccessibility)
+        side.addView(accessCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
 
-        val btnAccess = makeButton("Aktifkan Aksesibilitas", 48, 14f)
+        val btnAccess = makeButton("Aktifkan Aksesibilitas", 52, 15f)
         btnAccess.setOnClickListener { openAccessibilitySettings() }
-        side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
-        val usageLabel = smallLabel("STATUS USAGE ACCESS")
-        usageLabel.setPadding(0, dp(14), 0, dp(2))
-        side.addView(usageLabel)
-
+        val usageCard = LinearLayout(this)
+        usageCard.orientation = LinearLayout.VERTICAL
+        usageCard.setPadding(dp(16), dp(14), dp(16), dp(14))
+        usageCard.background = roundedBg(ContextCompat.getColor(this, R.color.panel_strong), 22)
+        val usageTitle = TextView(this)
+        usageTitle.text = "Akses penggunaan"
+        usageTitle.setTextColor(ContextCompat.getColor(this, R.color.text))
+        usageTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        usageTitle.setTypeface(Typeface.DEFAULT_BOLD)
+        usageCard.addView(usageTitle)
         sideUsage = TextView(this)
-        sideUsage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-        sideUsage.setTypeface(Typeface.DEFAULT_BOLD)
-        sideUsage.setPadding(0, 0, 0, dp(6))
-        side.addView(sideUsage)
+        sideUsage.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        usageCard.addView(sideUsage)
+        side.addView(usageCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) })
 
-        val btnSideUsage = makeButton("Buka Pengaturan Usage Access", 48, 14f)
+        val btnSideUsage = makeButton("Buka Pengaturan Usage Access", 52, 15f)
         btnSideUsage.setOnClickListener { openUsageAccessSettings() }
-        side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
         val guide = TextView(this)
         guide.text = "PANDUAN\n" +
@@ -331,9 +348,9 @@ class MainActivity : AppCompatActivity() {
             "5. Launcher, keyboard, aplikasi sistem, CetusPlay, dan Remot TV tidak pernah ditutup.\n\n" +
             "Aplikasi ini bisa dipakai mandiri tanpa HP. Server & PIN di samping hanya untuk mode remote dari HP."
         guide.setTextColor(ContextCompat.getColor(this, R.color.text_dim))
-        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        guide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         guide.setLineSpacing(0f, 1.2f)
-        guide.setPadding(0, dp(14), 0, 0)
+        guide.setPadding(0, dp(16), 0, 0)
         side.addView(guide)
 
         return root
@@ -343,7 +360,7 @@ class MainActivity : AppCompatActivity() {
         val t = TextView(this)
         t.text = text
         t.setTextColor(ContextCompat.getColor(this, R.color.text_dim))
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         return t
     }
 
@@ -396,27 +413,28 @@ class MainActivity : AppCompatActivity() {
         val row = LinearLayout(this)
         row.orientation = LinearLayout.HORIZONTAL
         row.gravity = Gravity.CENTER_VERTICAL
-        row.setPadding(dp(12), dp(8), dp(12), dp(8))
+        row.setPadding(dp(16), dp(10), dp(16), dp(10))
         row.background = ContextCompat.getDrawable(this, R.drawable.row_bg)
         row.isFocusable = true
         row.isFocusableInTouchMode = true
         row.isClickable = true
-        row.minimumHeight = dp(64)
+        row.minimumHeight = dp(84)
 
         val isSelected = selected.contains(app.packageName)
 
         val marker = TextView(this)
-        marker.text = if (isSelected) "[✓]" else "[ ]"
-        marker.setTextColor(
-            ContextCompat.getColor(this, if (isSelected) R.color.accent else R.color.text_dim)
-        )
-        marker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-        marker.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        marker.text = if (isSelected) "✓" else ""
+        marker.setTextColor(ContextCompat.getColor(this, R.color.on_accent))
+        marker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        marker.setTypeface(Typeface.DEFAULT_BOLD)
         marker.gravity = Gravity.CENTER
-        row.addView(marker, LinearLayout.LayoutParams(dp(46), ViewGroup.LayoutParams.WRAP_CONTENT))
+        marker.background = ContextCompat.getDrawable(
+            this, if (isSelected) R.drawable.checkbox_on else R.drawable.checkbox_bg
+        )
+        row.addView(marker, LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(16) })
 
         val icon = ImageView(this)
-        icon.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        icon.layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
         icon.scaleType = ImageView.ScaleType.FIT_CENTER
         if (app.icon != null) {
             icon.setImageDrawable(app.icon)
@@ -429,20 +447,18 @@ class MainActivity : AppCompatActivity() {
         name.text = app.label
         name.maxLines = 1
         name.ellipsize = TextUtils.TruncateAt.END
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
         name.setTypeface(Typeface.DEFAULT_BOLD)
-        name.setTextColor(
-            ContextCompat.getColor(this, if (isSelected) R.color.accent else R.color.text)
-        )
+        name.setTextColor(ContextCompat.getColor(this, R.color.text))
         val lpName = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         lpName.leftMargin = dp(12)
         lpName.rightMargin = dp(8)
         row.addView(name, lpName)
 
         if (app.active) {
-            row.addView(badge("Aktif", "#173F2A", R.color.accent))
+            row.addView(badge("Aktif", "#3F4A2A", R.color.ok))
         } else if (app.stopped) {
-            row.addView(badge("Berhenti", "#33404D", R.color.text_dim))
+            row.addView(badge("Berhenti", "#4A3A31", R.color.text_dim))
         }
 
         row.setOnClickListener {
@@ -452,9 +468,10 @@ class MainActivity : AppCompatActivity() {
                 selected.add(app.packageName)
             }
             val nowSelected = selected.contains(app.packageName)
-            marker.text = if (nowSelected) "[✓]" else "[ ]"
-            marker.setTextColor(ContextCompat.getColor(this, if (nowSelected) R.color.accent else R.color.text_dim))
-            name.setTextColor(ContextCompat.getColor(this, if (nowSelected) R.color.accent else R.color.text))
+            marker.text = if (nowSelected) "✓" else ""
+            marker.background = ContextCompat.getDrawable(
+                this, if (nowSelected) R.drawable.checkbox_on else R.drawable.checkbox_bg
+            )
             updateSelectionButton()
         }
         return row
@@ -464,9 +481,9 @@ class MainActivity : AppCompatActivity() {
         val t = TextView(this)
         t.text = text
         t.setTextColor(ContextCompat.getColor(this, textColorRes))
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         t.setTypeface(Typeface.DEFAULT_BOLD)
-        t.background = roundedBg(Color.parseColor(bgHex), 8)
+        t.background = roundedBg(Color.parseColor(bgHex), 12)
         t.setPadding(dp(8), dp(3), dp(8), dp(3))
         return t
     }
@@ -530,19 +547,19 @@ class MainActivity : AppCompatActivity() {
         val ready = ForceStopService.isReady()
         if (enabled && ready) {
             sideAccessibility.text = "AKTIF ✓ — siap menutup aplikasi"
-            sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.accent))
+            sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.ok))
         } else if (enabled) {
             sideAccessibility.text = "Terdaftar, menunggu koneksi service..."
             sideAccessibility.setTextColor(Color.parseColor("#F1C40F"))
         } else {
             sideAccessibility.text = "BELUM AKTIF — tombol Tutup tidak bekerja"
-            sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.danger))
+            sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.danger_text))
         }
         warningPanel.visibility = if (enabled && ready) View.GONE else View.VISIBLE
 
         if (AppRepository.hasUsageAccess(this)) {
             sideUsage.text = "AKTIF ✓ — daftar diurutkan berdasarkan pemakaian terakhir"
-            sideUsage.setTextColor(ContextCompat.getColor(this, R.color.accent))
+            sideUsage.setTextColor(ContextCompat.getColor(this, R.color.ok))
         } else {
             sideUsage.text = "BELUM AKTIF — urutan default (Aktif lalu nama)"
             sideUsage.setTextColor(Color.parseColor("#F1C40F"))

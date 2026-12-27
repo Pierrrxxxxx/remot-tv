@@ -1,10 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#0F1720</color>
-    <color name="panel">#1B2735</color>
-    <color name="accent">#2ECC71</color>
-    <color name="accent_dark">#1E8E4E</color>
-    <color name="text">#F2F6FA</color>
-    <color name="text_dim">#9FB0C0</color>
-    <color name="danger">#E74C3C</color>
+    <color name="bg">#19120E</color>
+    <color name="panel">#281E19</color>
+    <color name="panel_strong">#322620</color>
+    <color name="neutral">#3B2D26</color>
+    <color name="neutral_focus">#4A3A31</color>
+    <color name="neutral_pressed">#2E231E</color>
+    <color name="avatar">#5A4034</color>
+    <color name="accent">#E9BDA4</color>
+    <color name="accent_dark">#C9A08A</color>
+    <color name="on_accent">#432A1C</color>
+    <color name="ok">#C9D29B</color>
+    <color name="text">#F4DFD3</color>
+    <color name="text_dim">#D5C0B5</color>
+    <color name="danger">#5C2E28</color>
+    <color name="danger_text">#FFDAD4</color>
+    <color name="focus">#FFF4EC</color>
 </resources>
