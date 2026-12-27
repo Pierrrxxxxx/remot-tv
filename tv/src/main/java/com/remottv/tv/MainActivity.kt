@@ -264,7 +264,7 @@ class MainActivity : AppCompatActivity() {
         side.orientation = LinearLayout.VERTICAL
         side.setPadding(dp(16), dp(14), dp(16), dp(14))
         side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 26)
-        sideScroll.addView(side, ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        sideScroll.addView(side, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         side.addView(textView("Hubungkan HP ke", 11f, R.color.text_dim))
         sideName = textView(ServerState.tvName, 17f, R.color.text, bold = true)

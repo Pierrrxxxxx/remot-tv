@@ -410,7 +410,7 @@ class MainActivity : AppCompatActivity() {
         val finish = { result: Pair<String, Int>? ->
             if (!finished) {
                 finished = true
-                if (timeout != null) mainHandler.removeCallbacks(timeout)
+                val t = timeout; if (t != null) mainHandler.removeCallbacks(t)
                 try {
                     if (discListener != null) nm.stopServiceDiscovery(discListener)
                 } catch (_: Exception) {
