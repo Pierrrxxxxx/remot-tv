@@ -108,21 +108,28 @@ class MainActivity : AppCompatActivity() {
         return g
     }
 
-    private fun makeButton(label: String, bgColor: Int, heightDp: Int = 60, textSizeSp: Float = 17f): Button {
+    private fun makeButton(
+        label: String,
+        bgColor: Int,
+        heightDp: Int = 60,
+        textSizeSp: Float = 17f,
+        textColor: Int = Color.parseColor("#F4DFD3"),
+        radiusDp: Int = heightDp / 2
+    ): Button {
         val b = Button(this)
         b.text = label
-        b.setTextColor(Color.WHITE)
+        b.setTextColor(textColor)
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
-        b.background = roundedBg(bgColor)
+        b.background = roundedBg(bgColor, radiusDp)
         b.setPadding(dp(10), 0, dp(10), 0)
         b.minHeight = dp(heightDp)
         b.minimumHeight = dp(heightDp)
         return b
     }
 
-    private fun tvLabel(text: String, sizeSp: Float, color: Int = Color.parseColor("#F2F6FA"), bold: Boolean = false): TextView {
+    private fun tvLabel(text: String, sizeSp: Float, color: Int = Color.parseColor("#F4DFD3"), bold: Boolean = false): TextView {
         val t = TextView(this)
         t.text = text
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
@@ -148,19 +155,19 @@ class MainActivity : AppCompatActivity() {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         root.setPadding(dp(18), dp(20), dp(18), dp(24))
-        root.setBackgroundColor(Color.parseColor("#0F1720"))
+        root.setBackgroundColor(Color.parseColor("#19120E"))
 
         val title = tvLabel("Remot TV", 28f, bold = true)
         root.addView(title)
 
         val sub = tvLabel(
             "Kendalikan aplikasi di Android TV dari HP ini. Pastikan HP dan TV tersambung ke Wi-Fi yang sama.",
-            15f, Color.parseColor("#9FB0C0")
+            15f, Color.parseColor("#D5C0B5")
         )
         sub.setPadding(0, dp(4), 0, dp(14))
         root.addView(sub)
 
-        val status = tvLabel("Mencari TV di jaringan...", 15f, Color.parseColor("#F1C40F"), bold = true)
+        val status = tvLabel("Mencari TV di jaringan...", 15f, Color.parseColor("#E9BDA4"), bold = true)
         status.setPadding(0, 0, 0, dp(8))
         root.addView(status)
         scannerStatus = status
@@ -179,17 +186,17 @@ class MainActivity : AppCompatActivity() {
         manualInput.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         manualInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
         manualInput.setSingleLine(true)
-        manualInput.setTextColor(Color.parseColor("#F2F6FA"))
-        manualInput.setHintTextColor(Color.parseColor("#7F93A6"))
-        manualInput.background = roundedBg(Color.parseColor("#1B2735"), 10, Color.parseColor("#3A4C5E"))
+        manualInput.setTextColor(Color.parseColor("#F4DFD3"))
+        manualInput.setHintTextColor(Color.parseColor("#A88E80"))
+        manualInput.background = roundedBg(Color.parseColor("#281E19"), 10, Color.parseColor("#4A3A31"))
         manualInput.setPadding(dp(14), dp(12), dp(14), dp(12))
         root.addView(manualInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val hint = tvLabel("Lihat Alamat di layar TV. Jika port tidak ditulis, dipakai port 8080.", 12f, Color.parseColor("#7F93A6"))
+        val hint = tvLabel("Lihat Alamat di layar TV. Jika port tidak ditulis, dipakai port 8080.", 12f, Color.parseColor("#A88E80"))
         hint.setPadding(0, dp(4), 0, dp(10))
         root.addView(hint)
 
-        val connectBtn = makeButton("Hubungkan", Color.parseColor("#1E8E4E"), 58)
+        val connectBtn = makeButton("Hubungkan", Color.parseColor("#E9BDA4"), 58, textColor = Color.parseColor("#432A1C"))
         connectBtn.setOnClickListener {
             hideKeyboard(manualInput)
             val parsed = parseAddress(manualInput.text.toString())
@@ -201,7 +208,7 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(connectBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        val searchBtn = makeButton("Cari Lagi", Color.parseColor("#2A3A4A"), 52, 16f)
+        val searchBtn = makeButton("Cari Lagi", Color.parseColor("#3B2D26"), 52, 16f)
         searchBtn.setOnClickListener { startDiscovery() }
         val lpSearch = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpSearch.topMargin = dp(10)
@@ -213,14 +220,14 @@ class MainActivity : AppCompatActivity() {
                 "2. Tekan \"Aktifkan Aksesibilitas\" lalu aktifkan \"Remot TV — Kontrol Aplikasi\".\n" +
                 "3. Lihat 6 digit PIN di layar TV, lalu pilih TV di atas dan masukkan PIN.\n\n" +
                 "Anda hanya perlu pairing sekali. Setelah itu HP langsung terhubung.",
-            13f, Color.parseColor("#9FB0C0")
+            13f, Color.parseColor("#D5C0B5")
         )
         tips.setLineSpacing(0f, 1.2f)
         tips.setPadding(0, dp(20), 0, 0)
         root.addView(tips)
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.parseColor("#0F1720"))
+        scroll.setBackgroundColor(Color.parseColor("#19120E"))
         scroll.isFillViewport = true
         scroll.addView(root)
         setContentView(scroll)
@@ -233,14 +240,14 @@ class MainActivity : AppCompatActivity() {
         val container = deviceListContainer ?: return
         container.removeAllViews()
         if (devices.isEmpty()) {
-            val empty = tvLabel("Belum ada TV ditemukan. Tunggu sebentar atau tekan \"Cari Lagi\".", 14f, Color.parseColor("#9FB0C0"))
+            val empty = tvLabel("Belum ada TV ditemukan. Tunggu sebentar atau tekan \"Cari Lagi\".", 14f, Color.parseColor("#D5C0B5"))
             empty.setPadding(0, dp(6), 0, dp(6))
             container.addView(empty)
             return
         }
         for (d in devices) {
-            val b = makeButton("${d.name}\n${d.host}:${d.port}", Color.parseColor("#1B2735"), 68, 17f)
-            b.background = roundedBg(Color.parseColor("#1B2735"), 12, Color.parseColor("#3A4C5E"))
+            val b = makeButton("${d.name}\n${d.host}:${d.port}", Color.parseColor("#281E19"), 68, 17f)
+            b.background = roundedBg(Color.parseColor("#281E19"), 12, Color.parseColor("#4A3A31"))
             b.setOnClickListener { connectTo(d) }
             val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lp.bottomMargin = dp(8)
@@ -496,90 +503,94 @@ class MainActivity : AppCompatActivity() {
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(16), dp(16), dp(16), dp(24))
-        root.setBackgroundColor(Color.parseColor("#0F1720"))
+        root.setPadding(dp(20), dp(24), dp(20), dp(24))
+        root.setBackgroundColor(Color.parseColor("#19120E"))
 
-        val title = tvLabel("Remot TV", 26f, bold = true)
-        root.addView(title)
-
-        val sub = tvLabel("Terhubung ke ${device.name}\n${device.host}:${device.port}", 13f, Color.parseColor("#9FB0C0"))
-        sub.setPadding(0, dp(2), 0, dp(8))
-        root.addView(sub)
+        val header = LinearLayout(this)
+        header.orientation = LinearLayout.HORIZONTAL
+        header.gravity = Gravity.CENTER_VERTICAL
+        val titleCol = LinearLayout(this)
+        titleCol.orientation = LinearLayout.VERTICAL
+        titleCol.addView(tvLabel("Remot TV", 32f, bold = true))
+        val sub = tvLabel("Terhubung ke ${device.name}", 14f, Color.parseColor("#D5C0B5"))
+        sub.setPadding(0, dp(2), 0, 0)
+        titleCol.addView(sub)
         remoteSubtitle = sub
+        header.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val changeBtn = makeButton("Ganti TV", Color.parseColor("#3B2D26"), 52, 15f)
+        changeBtn.setOnClickListener { showScanner() }
+        header.addView(changeBtn, LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(header)
 
-        val status = tvLabel("Siap digunakan.", 14f, Color.parseColor("#F1C40F"), bold = true)
-        status.setPadding(0, 0, 0, dp(10))
+        val status = tvLabel("Siap digunakan.", 13f, Color.parseColor("#E9BDA4"), bold = true)
+        status.setPadding(dp(4), dp(10), 0, dp(4))
         root.addView(status)
         remoteStatus = status
 
         // Navigasi dasar
-        root.addView(labelSection("Navigasi TV"))
         val navRow = LinearLayout(this)
         navRow.orientation = LinearLayout.HORIZONTAL
-        val homeBtn = makeButton("⌂  Home", Color.parseColor("#2471A3"), 62)
+        val homeBtn = makeButton("Home", Color.parseColor("#E9BDA4"), 60, 17f, Color.parseColor("#432A1C"))
         homeBtn.setOnClickListener { sendAction(device, token, "Membuka Home...") { c -> c.action(token, "home") } }
-        val backBtn = makeButton("↩  Back", Color.parseColor("#2471A3"), 62)
+        val backBtn = makeButton("Kembali", Color.parseColor("#3B2D26"), 60, 17f)
         backBtn.setOnClickListener { sendAction(device, token, "Menekan Back...") { c -> c.action(token, "back") } }
         navRow.addView(homeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
         navRow.addView(backBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(navRow)
+        root.addView(navRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
 
-        root.addView(labelSection("Volume"))
+        // Volume: pil dengan tombol − dan + di sisi dan Bisukan di tengah
         val volRow = LinearLayout(this)
         volRow.orientation = LinearLayout.HORIZONTAL
-        val volDown = makeButton("VOL −", Color.parseColor("#2A3A4A"), 58)
+        volRow.gravity = Gravity.CENTER_VERTICAL
+        volRow.setPadding(dp(8), dp(6), dp(8), dp(6))
+        volRow.background = roundedBg(Color.parseColor("#231A15"), 40, Color.parseColor("#3B2D26"))
+        val volDown = makeButton("−", Color.parseColor("#3B2D26"), 52, 20f)
         volDown.setOnClickListener { sendAction(device, token, "Volume turun...") { c -> c.action(token, "volume_down") } }
-        val mute = makeButton("Mute", Color.parseColor("#2A3A4A"), 58)
+        val mute = makeButton("Bisukan", Color.parseColor("#231A15"), 52, 16f)
+        mute.background = null
         mute.setOnClickListener { sendAction(device, token, "Mute / Unmute...") { c -> c.action(token, "mute") } }
-        val volUp = makeButton("VOL +", Color.parseColor("#2A3A4A"), 58)
+        val volUp = makeButton("+", Color.parseColor("#3B2D26"), 52, 20f)
         volUp.setOnClickListener { sendAction(device, token, "Volume naik...") { c -> c.action(token, "volume_up") } }
         volRow.addView(volDown, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-        volRow.addView(mute, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-        volRow.addView(volUp, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(volRow)
+        volRow.addView(mute, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
+        volRow.addView(volUp, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) })
+        root.addView(volRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
-        val closeAllBtn = makeButton("TUTUP SEMUA APLIKASI", Color.parseColor("#C0392B"), 70, 19f)
+        val closeAllBtn = makeButton("Tutup semua aplikasi", Color.parseColor("#5C2E28"), 64, 17f, Color.parseColor("#FFDAD4"))
         closeAllBtn.setOnClickListener {
             sendAction(device, token, "Menutup semua aplikasi...", reloadAfter = true) { c -> c.closeAll(token) }
         }
-        val lpCloseAll = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpCloseAll.topMargin = dp(16)
-        root.addView(closeAllBtn, lpCloseAll)
+        root.addView(closeAllBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
-        val toggleBtn = makeButton("Tampilkan Semua", Color.parseColor("#2A3A4A"), 48, 14f)
+        // Judul daftar + filter & muat ulang
+        val listHeader = LinearLayout(this)
+        listHeader.orientation = LinearLayout.HORIZONTAL
+        listHeader.gravity = Gravity.CENTER_VERTICAL
+        val section = tvLabel("Aplikasi (${apps.size})", 20f, bold = true)
+        listHeader.addView(section, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        appsSectionLabel = section
+
+        val toggleBtn = makeButton("Hanya berjalan", Color.parseColor("#3B2D26"), 48, 14f)
         toggleBtn.setOnClickListener {
             showAllApps = !showAllApps
             updateToggleButton()
             refreshAppsList(device, token)
         }
-        val lpToggle = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpToggle.topMargin = dp(8)
-        root.addView(toggleBtn, lpToggle)
+        listHeader.addView(toggleBtn, LinearLayout.LayoutParams(dp(128), ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         toggleAllButton = toggleBtn
 
-        val utilityRow = LinearLayout(this)
-        utilityRow.orientation = LinearLayout.HORIZONTAL
-        val lpUtil = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lpUtil.topMargin = dp(8)
-        val refreshBtn = makeButton("Muat Ulang Daftar", Color.parseColor("#2A3A4A"), 48, 14f)
+        val refreshBtn = makeButton("Muat ulang", Color.parseColor("#3B2D26"), 48, 14f)
         refreshBtn.setOnClickListener { refreshAppsList(device, token) }
-        val changeBtn = makeButton("Ganti TV", Color.parseColor("#2A3A4A"), 48, 14f)
-        changeBtn.setOnClickListener { showScanner() }
-        utilityRow.addView(refreshBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-        utilityRow.addView(changeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        root.addView(utilityRow, lpUtil)
-
-        val section = labelSection("Aplikasi di TV (${apps.size})")
-        root.addView(section)
-        appsSectionLabel = section
+        listHeader.addView(refreshBtn, LinearLayout.LayoutParams(dp(112), ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(listHeader, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(20) })
 
         val appsContainer = LinearLayout(this)
         appsContainer.orientation = LinearLayout.VERTICAL
-        root.addView(appsContainer)
+        root.addView(appsContainer, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         remoteAppsContainer = appsContainer
 
         val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.parseColor("#0F1720"))
+        scroll.setBackgroundColor(Color.parseColor("#19120E"))
         scroll.isFillViewport = true
         scroll.addView(root)
         setContentView(scroll)
@@ -612,7 +623,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 "Tidak ada aplikasi yang kemungkinan berjalan. Tekan \"Tampilkan Semua\" untuk melihat seluruh aplikasi."
             }
-            val empty = tvLabel(text, 14f, Color.parseColor("#9FB0C0"))
+            val empty = tvLabel(text, 14f, Color.parseColor("#D5C0B5"))
             empty.setPadding(0, dp(8), 0, dp(8))
             container.addView(empty)
             return
@@ -623,53 +634,48 @@ class MainActivity : AppCompatActivity() {
 
         for (app in apps) {
             val card = LinearLayout(this)
-            card.orientation = LinearLayout.VERTICAL
-            card.setPadding(dp(14), dp(12), dp(14), dp(12))
-            card.background = roundedBg(Color.parseColor("#1B2735"), 14, Color.parseColor("#3A4C5E"))
+            card.orientation = LinearLayout.HORIZONTAL
+            card.gravity = Gravity.CENTER_VERTICAL
+            card.setPadding(dp(12), dp(10), dp(12), dp(10))
+            card.background = roundedBg(Color.parseColor("#281E19"), 22)
             val lpCard = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             lpCard.bottomMargin = dp(10)
             container.addView(card, lpCard)
 
-            val nameRow = LinearLayout(this)
-            nameRow.orientation = LinearLayout.HORIZONTAL
-            nameRow.gravity = Gravity.CENTER_VERTICAL
+            val avatar = tvLabel(app.label.take(1).uppercase(), 20f, Color.parseColor("#F4DFD3"), bold = true)
+            avatar.gravity = Gravity.CENTER
+            avatar.background = roundedBg(Color.parseColor("#5A4034"), 16)
+            card.addView(avatar, LinearLayout.LayoutParams(dp(56), dp(56)))
+
+            val info = LinearLayout(this)
+            info.orientation = LinearLayout.VERTICAL
+            info.setPadding(dp(12), 0, dp(8), 0)
             val name = tvLabel(app.label, 18f, bold = true)
-            nameRow.addView(name, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (app.active) {
-                val badge = tvLabel("Aktif", 12f, Color.parseColor("#2ECC71"), bold = true)
-                badge.background = roundedBg(Color.parseColor("#173F2A"), 8)
-                badge.setPadding(dp(8), dp(3), dp(8), dp(3))
-                nameRow.addView(badge)
-            } else if (app.stopped) {
-                val badge = tvLabel("Berhenti", 12f, Color.parseColor("#9FB0C0"), bold = true)
-                badge.background = roundedBg(Color.parseColor("#33404D"), 8)
-                badge.setPadding(dp(8), dp(3), dp(8), dp(3))
-                nameRow.addView(badge)
+            name.maxLines = 1
+            name.ellipsize = android.text.TextUtils.TruncateAt.END
+            info.addView(name)
+            if (app.active || app.stopped) {
+                val state = tvLabel(if (app.active) "Aktif" else "Berhenti",
+                    12f, Color.parseColor(if (app.active) "#C9D29B" else "#D5C0B5"), bold = true)
+                info.addView(state)
             }
-            card.addView(nameRow)
+            card.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-            val pkg = tvLabel(app.packageName, 11f, Color.parseColor("#7F93A6"))
-            pkg.setPadding(0, dp(2), 0, dp(8))
-            card.addView(pkg)
-
-            val row = LinearLayout(this)
-            row.orientation = LinearLayout.HORIZONTAL
-
-            val openBtn = makeButton("BUKA", Color.parseColor("#1E8E4E"), 60, 18f)
+            val openBtn = makeButton("Buka", Color.parseColor("#E9BDA4"), 52, 16f, Color.parseColor("#432A1C"))
             openBtn.setOnClickListener {
                 sendAction(device, token, "Membuka ${app.label}...") { c ->
                     c.action(token, "open", app.packageName)
                 }
             }
-            val closeBtn = makeButton("TUTUP", Color.parseColor("#C0392B"), 60, 18f)
+            card.addView(openBtn, LinearLayout.LayoutParams(dp(100), ViewGroup.LayoutParams.WRAP_CONTENT))
+
+            val closeBtn = makeButton("✕", Color.parseColor("#5C2E28"), 52, 20f, Color.parseColor("#FFDAD4"))
             closeBtn.setOnClickListener {
                 sendAction(device, token, "Menutup ${app.label}...", reloadAfter = true) { c ->
                     c.close(token, app.packageName)
                 }
             }
-            row.addView(openBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
-            row.addView(closeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            card.addView(row)
+            card.addView(closeBtn, LinearLayout.LayoutParams(dp(52), dp(52)).apply { marginStart = dp(8) })
         }
     }
 
