@@ -57,6 +57,8 @@ class TvClient(private val host: String, private val port: Int) {
 
     fun state(token: String): JSONObject = request("GET", "/api/state", token, null)
 
+    fun cancelClose(token: String): JSONObject = request("POST", "/api/cancel", token, JSONObject())
+
     fun action(token: String, action: String, pkg: String? = null): JSONObject {
         val body = JSONObject().put("action", action)
         if (pkg != null) body.put("package", pkg)

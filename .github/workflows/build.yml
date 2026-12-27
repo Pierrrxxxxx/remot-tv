@@ -3,6 +3,7 @@ name: Build APK (TV + Phone)
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 concurrency:
@@ -14,7 +15,7 @@ jobs:
     name: Build release APK
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -49,16 +50,37 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :tv:assembleRelease :phone:assembleRelease --no-daemon --stacktrace
 
+      - name: Collect APKs
+        run: |
+          mkdir -p release-assets
+          cp tv/build/outputs/apk/release/*.apk release-assets/remot-tv.apk
+          cp phone/build/outputs/apk/release/*.apk release-assets/remot-phone.apk
+          ls -l release-assets
+          sha256sum release-assets/*.apk
+
       - name: Upload TV APK
         uses: actions/upload-artifact@v4
         with:
           name: remot-tv-tv-apk
-          path: tv/build/outputs/apk/release/*.apk
+          path: release-assets/remot-tv.apk
           if-no-files-found: error
 
       - name: Upload Phone APK
         uses: actions/upload-artifact@v4
         with:
           name: remot-tv-phone-apk
-          path: phone/build/outputs/apk/release/*.apk
+          path: release-assets/remot-phone.apk
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/remot-tv.apk release-assets/remot-phone.apk --clobber
+          else
+            gh release create "$TAG" release-assets/remot-tv.apk release-assets/remot-phone.apk \
+              --title "Remot TV $TAG" --generate-notes
+          fi

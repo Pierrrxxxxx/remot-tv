@@ -1,57 +1,75 @@
-# Remot TV
+# Remot TV v1.0.0
 
 Aplikasi Android (Kotlin) untuk mengendalikan Android TV 7+ **tanpa root dan tanpa ADB**.
 
 Dua modul dalam satu repo:
 
-| Modul | Nama APK | Fungsi |
+| Modul | APK rilis | Fungsi |
 |---|---|---|
-| `tv` | `tv-release.apk` | Penerima di Android TV: HTTP server lokal + AccessibilityService untuk force stop aplikasi |
-| `phone` | `phone-release.apk` | Remote di HP: menemukan TV lewat NSD, pairing PIN sekali pakai, daftar aplikasi, tombol Buka/Tutup/Tutup Semua, Home, Back, volume |
+| `tv` | `remot-tv.apk` | Penerima di Android TV: HTTP server lokal, grid aplikasi D-pad, AccessibilityService untuk force stop, overlay progres, pengecualian, update checker |
+| `phone` | `remot-phone.apk` | Remote di HP: NSD discovery, pairing PIN, "Terakhir terhubung", daftar aplikasi, Buka/Tutup/Tutup Semua, Home, Back, volume, batalkan penutupan, update checker |
 
-Semua build dilakukan lewat **GitHub Actions**. Tidak perlu menjalankan Gradle di komputer/HP.
+Semua build dilakukan lewat **GitHub Actions**. Jangan jalankan Gradle di lokal.
 
 ---
 
 ## Fitur
 
 ### TV (`tv`)
-- **AccessibilityService** (`ForceStopService`) untuk force stop tanpa root:
-  1. Membuka halaman **Info aplikasi** (`ACTION_APPLICATION_DETAILS_SETTINGS`).
-  2. Mencari tombol **Force stop** (mendukung teks Inggris & Indonesia: `Force stop`, `Force close`, `Hentikan paksa`, `Paksa berhenti`, `Tutup paksa`).
-  3. Jika tombol **nonaktif** (aplikasi sudah berhenti), langkah dilewati.
-  4. Mengeklik Force stop, lalu mengeklik **OK/Ya/Oke** pada dialog konfirmasi.
-  5. Kembali ke Home setelah antrean selesai.
-- **Foreground service** (`RemoteService`) berisi HTTP server:
-  - Port utama `8080`; jika bentrok otomatis memakai port acak (ditampilkan di layar TV).
-  - Didaftarkan via **NSD** dengan tipe layanan `_remotetv._tcp.` agar HP bisa menemukan TV otomatis.
-  - Dilindungi **PIN 6 digit**. PIN dirotasi otomatis setelah pairing berhasil (sekali pakai).
-  - Token sesi disimpan di memori service; request selain pairing wajib memakai header `X-Auth-Token`.
-  - Perlindungan brute force: 5 percobaan PIN salah → terkunci 30 detik.
-- **Mode mandiri tanpa HP**: layar utama dua panel:
-  - Panel kiri: daftar aplikasi yang kemungkinan berjalan lengkap dengan ikon, multi-select lewat D-pad (tekan OK untuk menandai `[✓]`), tombol **Tutup Terpilih (N)**, **Tutup Semua**, **Tampilkan Semua / Hanya Running**, **Izin Usage Access**, **Muat Ulang**.
-  - Peringatan merah + tombol **Buka Pengaturan Aksesibilitas** selalu tampil bila AccessibilityService belum aktif.
-  - Panel samping: nama TV, alamat IP:port, PIN 6 digit besar, tombol **Buat PIN Baru**, status aksesibilitas, tombol **Aktifkan Aksesibilitas**, status **Usage Access** (AKTIF/BELUM AKTIF), tombol **Buka Pengaturan Usage Access** (`Settings.ACTION_USAGE_ACCESS_SETTINGS`), dan panduan.
-  - Manifest `tv` mendeklarasikan `android.permission.PACKAGE_USAGE_STATS` (izin khusus yang diberikan pengguna lewat halaman Usage Access, bukan dialog runtime). Jika halaman pengaturan itu tidak tersedia, aplikasi menampilkan pesan dan tidak crash.
-- **Daftar aplikasi cerdas** (dipakai bersama oleh layar TV dan endpoint HP, lihat `AppRepository.kt`):
-  - Default membuang paket dengan `ApplicationInfo.FLAG_STOPPED` (hanya yang kemungkinan berjalan).
-  - Aplikasi ditandai **Aktif** jika package-nya muncul di `ActivityManager.getRunningServices`.
-  - Diurutkan berdasarkan `UsageStatsManager` (7 hari terakhir) bila izin Usage Access tersedia; jika tidak tersedia, fallback ke "Aktif" lebih dulu lalu nama. Tidak pernah crash bila menu Usage Access tidak ada.
-  - Selalu mengecualikan: Remot TV sendiri, launcher/home, keyboard/IME, aplikasi sistem (termasuk updated system app), dan CetusPlay.
-  - Tombol **Tampilkan Semua / Hanya Running** menampilkan atau menyembunyikan aplikasi yang sedang berhenti.
-  - Daftar dimuat ulang otomatis setelah antrean force stop selesai.
-- Auto-start service setelah reboot / update aplikasi (`BootReceiver`).
+
+**Layar utama (landscape 16:9, D-pad):**
+- Kiri (~70%): judul kecil, satu baris tombol ringkas, grid aplikasi `RecyclerView` yang mengisi sisa tinggi dan bisa di-scroll.
+  - Kartu grid: sudut 12dp, jarak 8dp, tinggi 64dp, ikon 40dp tanpa kotak latar, checkbox 24dp, fokus border 2dp yang tidak terpotong, kartu tercentang memakai warna berbeda.
+  - Tombol: **Tutup Terpilih (N)** (utama), **Tutup Semua** (bahaya, dengan dialog konfirmasi), **Tampilkan Semua / Hanya Running**, **Muat Ulang**, **Pengecualian (N)**.
+- Kanan (~30%): panel info sekunder ringkas — nama TV, alamat IP:port, PIN lebih kecil + tombol **PIN Baru**, status **Aksesibilitas**, status **Akses penggunaan**, dan **Cek update**.
+  - Tombol **Aktifkan Aksesibilitas** hanya tampil bila layanan belum aktif; tombol **Pengaturan Usage Access** hanya tampil bila izin belum aktif.
+  - Panel dibungkus ScrollView sehingga tidak terpotong di layar 960x540 dp.
+- Fokus D-pad terlihat jelas (border terang) dan berpindah dari baris tombol ke grid dan ke panel kanan. Fokus awal di tombol utama.
+
+**Force stop otomatis (`ForceStopService`, AccessibilityService):**
+1. Membuka halaman **Info aplikasi** (`ACTION_APPLICATION_DETAILS_SETTINGS`).
+2. Mencari tombol **Force stop** (teks Inggris & Indonesia; resource id `force_stop_button`).
+3. Tombol nonaktif = aplikasi sudah berhenti → dihitung berhasil dan dilewati.
+4. Klik Force stop, lalu klik **OK/Ya/Oke** di dialog bila muncul.
+5. Selama berjalan, overlay `TYPE_ACCESSIBILITY_OVERLAY` + `FLAG_NOT_FOCUSABLE` menampilkan `Menutup 3 dari 14: nama`.
+6. Batal lewat tombol **Back** di remote TV (service menangkap `KEYCODE_BACK` via `flagRequestFilterKeyEvents`) atau lewat tombol **Batalkan penutupan** dari HP (`POST /api/cancel`).
+7. Setelah selesai/dibatalkan, Remot TV dibuka kembali dan menampilkan jumlah berhasil/gagal, lalu daftar dimuat ulang.
+
+**Pengecualian Tutup Semua (`Exclusions`):**
+- Daftar aplikasi yang tidak ikut **Tutup Semua** (dari TV maupun `/api/close_all`), tersimpan permanen di SharedPreferences.
+- Dikelola lewat tombol **Pengecualian (N)** di layar TV (dialog multi-pilih, D-pad) atau `POST /api/exceptions`.
+
+**Daftar aplikasi (`AppRepository.kt`):**
+- Default hanya aplikasi yang kemungkinan berjalan (membuang `FLAG_STOPPED`).
+- "Aktif" = package muncul di `ActivityManager.getRunningServices`.
+- Diurutkan berdasarkan `UsageStatsManager` (7 hari) bila izin Usage Access tersedia; fallback "Aktif" lalu nama.
+- Selalu dikecualikan dari daftar, **Tutup Semua**, dan API: **Remot TV sendiri**, launcher/home, keyboard/IME, aplikasi sistem, CetusPlay.
+
+**Server (`RemoteService`, foreground service):**
+- HTTP server port 8080 (fallback port acak), didaftarkan via NSD `_remotetv._tcp.`.
+- PIN 6 digit, dirotasi otomatis setelah pairing berhasil.
+- Token pairing disimpan di SharedPreferences (`remot_tv_tokens`), jadi tetap berlaku setelah aplikasi TV atau TV direstart walau PIN berganti.
+- Rate limit PIN: 5 percobaan salah → terkunci 30 detik (HTTP 429).
+- Semua endpoint selain `/api/ping` dan `/api/pair` wajib header `X-Auth-Token`.
+
+**Update checker (`UpdateChecker`):**
+- Cek `https://api.github.com/repos/Pierrrxxxxx/remot-tv/releases/latest` tanpa token.
+- Otomatis maksimal sekali sehari + tombol manual **Cek update**.
+- Membandingkan versi, mengunduh aset `remot-tv.apk`, memasang lewat **FileProvider** dengan konfirmasi user.
+- Android 7 (API 24–25): langsung ke package installer. Android 8+: meminta izin `REQUEST_INSTALL_PACKAGES` lewat halaman "Install unknown apps".
+- Kegagalan jaringan/rate limit ditangkap dan ditampilkan sebagai pesan, tidak crash.
+
+**Auto-start service** setelah reboot / update aplikasi (`BootReceiver`).
 
 ### HP (`phone`)
-- Bahasa Indonesia, tombol besar, alur sederhana.
-- **NSD discovery** otomatis mencari TV di Wi-Fi yang sama + **input IP manual** (mis. `192.168.1.10:8080`; tanpa port = `8080`).
-- **Pairing sekali pakai**: masukkan PIN yang tampil di TV; token disimpan di HP sehingga berikutnya langsung terhubung.
-- Daftar aplikasi default hanya yang kemungkinan berjalan, dengan badge **Aktif** untuk yang terdeteksi di `getRunningServices`; tombol **Tampilkan Semua / Hanya Running** untuk melihat seluruh aplikasi.
-- Masing-masing aplikasi punya tombol besar **BUKA** dan **TUTUP**.
-- Tombol **TUTUP SEMUA APLIKASI**.
-- Setelah perintah tutup, HP memantau `GET /api/state` sampai antrean force stop di TV selesai lalu otomatis memuat ulang daftar.
-- Tombol **Home**, **Back**, **VOL −**, **Mute**, **VOL +**.
-- Tombol **Muat Ulang Daftar** dan **Ganti TV**.
+
+- **NSD discovery** otomatis + input IP manual (tanpa port = 8080).
+- **Terakhir terhubung**: TV yang pernah terhubung (nama, IP, token pairing) disimpan; sekali ketuk langsung konek tanpa PIN, ada tombol ✕ untuk hapus.
+- **Token tetap berlaku** setelah TV/aplikasi TV direstart atau PIN berganti.
+- Jika IP TV berubah, HP mencari ulang TV **berdasarkan nama lewat NSD**, menyimpan alamat baru, lalu konek dengan token yang sama. Jika token ditolak (401), HP meminta PIN.
+- Layar remote: Home, Kembali, volume (− / Bisukan / +), **Tutup semua aplikasi**, **Batalkan penutupan** (muncul saat force stop berjalan), daftar aplikasi dengan tombol **Buka** dan **✕**, filter **Hanya berjalan**, **Muat ulang**, dan **Ganti TV**.
+- Setelah perintah tutup, HP memantau `GET /api/state` sampai antrean selesai lalu memuat ulang daftar.
+- **Cek update** otomatis sekali sehari + tombol manual; mengunduh `remot-phone.apk` dan memasang lewat FileProvider.
 
 ---
 
@@ -61,17 +79,18 @@ Semua build dilakukan lewat **GitHub Actions**. Tidak perlu menjalankan Gradle d
 HP (phone)                               TV (tv)
 ┌─────────────────────┐                 ┌──────────────────────────────┐
 │ NSD Discovery        │  mDNS           │ RemoteService (foreground)   │
-│ _remotetv._tcp.      │◄───────────────►│  HTTP server :8080 (atau     │
-│                      │                 │  port acak)                  │
-│ TvClient (HTTP JSON) │───────────────► │  /api/ping                   │
-│  - PIN → token       │  X-Auth-Token   │  /api/pair                   │
-│  - daftar aplikasi   │                 │  /api/apps                   │
-│  - aksi/close        │                 │  /api/action                 │
-└─────────────────────┘                 │  /api/close  /api/close_all  │
+│ Terakhir terhubung   │◄───────────────►│  HTTP server :8080 (atau     │
+│ TvClient (HTTP JSON) │  X-Auth-Token   │  port acak)                  │
+│  - PIN → token       │───────────────► │  /api/ping  /api/pair        │
+│  - daftar aplikasi   │                 │  /api/apps  /api/state       │
+│  - aksi/close/cancel │                 │  /api/action  /api/close     │
+└─────────────────────┘                 │  /api/close_all  /api/cancel │
+                                        │  /api/exceptions             │
                                         │        │                     │
                                         │        ▼                     │
                                         │ ForceStopService             │
-                                        │ (AccessibilityService)       │
+                                        │ (AccessibilityService +      │
+                                        │  overlay progres)            │
                                         └──────────────────────────────┘
 ```
 
@@ -79,28 +98,33 @@ HP (phone)                               TV (tv)
 
 | Method | Path | Auth | Body | Keterangan |
 |---|---|---|---|---|
-| GET | `/api/ping` | – | – | Info TV & port |
-| POST | `/api/pair` | PIN | `{"pin":"123456"}` | Mengembalikan `{"ok":true,"token":"..."}`; PIN langsung dirotasi |
-| GET | `/api/apps` | Token | – | Daftar default: hanya yang kemungkinan berjalan. Field: `package`, `label`, `active`, `stopped`, `lastUsed` |
-| GET | `/api/apps?all=1` | Token | – | Daftar semua aplikasi (tetap mengecualikan Remot TV, launcher, keyboard, aplikasi sistem, CetusPlay) |
-| GET | `/api/state` | Token | – | `{"ok":true,"busy":false,"accessibility":true}` — status antrean force stop |
+| GET | `/api/ping` | – | – | Info TV, nama, port |
+| POST | `/api/pair` | PIN | `{"pin":"123456"}` | Mengembalikan `{"ok":true,"token":"..."}`; PIN dirotasi. 5x salah → 429 terkunci 30 detik |
+| GET | `/api/apps` | Token | – | Daftar default (hanya yang kemungkinan berjalan). Field: `package`, `label`, `active`, `stopped`, `lastUsed` |
+| GET | `/api/apps?all=1` | Token | – | Semua aplikasi (tetap mengecualikan Remot TV, launcher, keyboard, sistem, CetusPlay) |
+| GET | `/api/state` | Token | – | `{"ok":true,"busy":false,"accessibility":true,"progress":"Menutup 3 dari 14: nama","closedOk":3,"closedFail":0}` |
 | POST | `/api/action` | Token | `{"action":"home\|back\|volume_up\|volume_down\|mute\|open","package":"..."}` | Aksi navigasi/volume/buka aplikasi |
-| POST | `/api/close` | Token | `{"package":"..."}` | Antrean force stop satu aplikasi |
-| POST | `/api/close_all` | Token | – | Antrean force stop semua aplikasi yang kemungkinan berjalan (yang punya launcher) |
+| POST | `/api/close` | Token | `{"package":"..."}` | Antrean force stop satu aplikasi (menolak package Remot TV sendiri) |
+| POST | `/api/close_all` | Token | – | Antrean force stop semua aplikasi berjalan, kecuali pengecualian dan Remot TV sendiri |
+| POST | `/api/cancel` | Token | – | Batalkan antrean force stop yang sedang berjalan |
+| GET | `/api/exceptions` | Token | – | Daftar package yang dikecualikan dari Tutup Semua |
+| POST | `/api/exceptions` | Token | `{"package":"...","excluded":true}` | Tambah/hapus pengecualian |
 
 Jika AccessibilityService belum aktif, endpoint `close`, `close_all`, dan `back` mengembalikan HTTP 409 dengan `code: accessibility_off`.
 
 ---
 
-## Build lewat GitHub Actions
+## Build & rilis lewat GitHub Actions
 
-Workflow: `.github/workflows/build.yml` (trigger: push ke `main` dan `workflow_dispatch`).
+Workflow: `.github/workflows/build.yml`.
+Trigger: push ke `main`, push tag `v*`, dan `workflow_dispatch`.
 
-Langkah workflow:
-1. Checkout, JDK 17, Gradle 8.7 (via `gradle/actions/setup-gradle`).
+Langkah:
+1. Checkout, JDK 17, Gradle 8.7.
 2. Decode keystore dari secret `KEYSTORE_BASE64` ke file sementara runner.
 3. `gradle :tv:assembleRelease :phone:assembleRelease --no-daemon`.
-4. Upload dua artifact: **`remot-tv-tv-apk`** dan **`remot-tv-phone-apk`**.
+4. Salin APK menjadi `remot-tv.apk` dan `remot-phone.apk`, lalu upload artifact `remot-tv-tv-apk` dan `remot-tv-phone-apk`.
+5. Jika ref adalah tag `v*`: membuat/memperbarui **GitHub Release** dengan kedua APK sebagai aset (butuh `permissions: contents: write`; memakai `GITHUB_TOKEN` bawaan Actions, bukan token di APK).
 
 ### GitHub Secrets yang wajib diisi
 
@@ -111,61 +135,66 @@ Langkah workflow:
 | `KEY_ALIAS` | Alias key di keystore |
 | `KEY_PASSWORD` | Password key (biasanya sama dengan password keystore) |
 
-Keystore bersifat **tetap** dan **tidak pernah di-commit** (sudah masuk `.gitignore`). Dengan keystore yang sama, APK baru bisa di-install sebagai update tanpa uninstall.
+Keystore bersifat **tetap** dan **tidak pernah di-commit** (masuk `.gitignore`). Dengan keystore yang sama, APK baru bisa di-install sebagai update tanpa uninstall.
 
-> **Penting:** simpan backup file keystore dan password-nya di tempat aman. Jika keystore hilang, APK dengan `applicationId` yang sama tidak bisa di-update lagi.
+### Membuat rilis
 
-### Mengambil hasil build
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
 
-- Web: tab **Actions** → pilih workflow run → bagian **Artifacts** → unduh `remot-tv-tv-apk` dan `remot-tv-phone-apk`.
-- CLI: `gh run download <run-id> -R <owner>/remot-tv`.
+Workflow berjalan otomatis dan mengunggah `remot-tv.apk` + `remot-phone.apk` ke release `v1.0.0`. Update checker di aplikasi membaca release `latest` dari repo ini dan membandingkan `tag_name` dengan `versionName`.
 
-Buka zip artifact, lalu install APK-nya di perangkat (TV: `tv-release.apk`, HP: `phone-release.apk`).
+Mengambil artifact manual: tab **Actions** → pilih run → **Artifacts**, atau `gh run download <run-id> -R Pierrrxxxxx/remot-tv`.
 
 ---
 
 ## Cara pakai
 
-### 1. Siapkan TV (bisa dipakai mandiri tanpa HP)
-1. Install `tv-release.apk` di Android TV.
-2. Buka aplikasi **Remot TV**.
-3. Jika muncul peringatan merah di panel kiri, tekan **Buka Pengaturan Aksesibilitas** (atau **Aktifkan Aksesibilitas** di panel samping) → pilih **Remot TV — Kontrol Aplikasi** → aktifkan.
-4. Kembali ke aplikasi. Status aksesibilitas di panel samping harus **AKTIF ✓** dan peringatan hilang.
-5. Di panel kiri, daftar aplikasi yang kemungkinan berjalan tampil dengan ikon dan badge **Aktif**.
-6. Sorot aplikasi dengan D-pad, tekan **OK** untuk memilih (`[✓]`). Tekan **Tutup Terpilih (N)** untuk menutup yang dipilih, atau **Tutup Semua** untuk menutup semuanya.
-7. **Tampilkan Semua** menampilkan aplikasi yang sedang berhenti; **Izin Usage Access** (opsional) membuka pengaturan izin pemakaian agar urutan berdasarkan pemakaian terakhir.
-8. Untuk mode remote dari HP, catat **Alamat** (mis. `192.168.1.10:8080`) dan **PIN** 6 digit di panel samping.
+### 1. Siapkan TV
+1. Install `remot-tv.apk` di Android TV.
+2. Buka **Remot TV**.
+3. Aktifkan aksesibilitas: panel kanan → **Aktifkan Aksesibilitas** → pilih **Remot TV — Kontrol Aplikasi**.
+4. Kembali ke aplikasi. Status aksesibilitas menjadi "Aktif, siap menutup aplikasi".
+5. Sorot aplikasi dengan D-pad, tekan **OK** untuk mencentang. Tekan **Tutup Terpilih (N)** atau **Tutup Semua** (konfirmasi dulu).
+6. Opsional: **Pengecualian (N)** untuk memilih aplikasi yang tidak ikut Tutup Semua; **Pengaturan Usage Access** untuk urutan berdasarkan pemakaian.
+7. Untuk mode remote dari HP, catat **nama TV**, **alamat IP:port**, dan **PIN** di panel kanan.
 
-Jika tombol Force stop butuh konfirmasi, dialog **OK** akan ditekan otomatis oleh service. Setelah antrean selesai, daftar di layar TV otomatis dimuat ulang.
+Selama force stop, overlay menampilkan progres. Tekan **Back** di remote TV untuk membatalkan. Setelah selesai, Remot TV terbuka lagi dengan ringkasan berhasil/gagal.
 
 ### 2. Siapkan HP
-1. Install `phone-release.apk` di HP.
+1. Install `remot-phone.apk` di HP.
 2. Sambungkan HP dan TV ke Wi-Fi yang sama.
-3. Buka aplikasi **Remot TV**. TV akan muncul otomatis di daftar (NSD). Jika tidak muncul, tekan **Cari Lagi** atau ketik alamat TV di kolom manual lalu **Hubungkan**.
+3. Buka **Remot TV** di HP. TV muncul otomatis via NSD; jika tidak, tekan **Cari Lagi** atau masukkan alamat TV manual lalu **Hubungkan**.
 4. Pilih TV → masukkan 6 digit PIN dari layar TV → **Pasang**.
-5. Setelah terpasang, Anda masuk ke layar remote:
-   - **BUKA** / **TUTUP** per aplikasi
-   - **TUTUP SEMUA APLIKASI**
-   - **Home**, **Back**, **VOL −**, **Mute**, **VOL +**
-   - **Muat Ulang Daftar**, **Ganti TV**
+5. Berikutnya cukup ketuk entri di **Terakhir terhubung** untuk langsung konek tanpa PIN.
+6. Saat force stop berjalan, tombol **Batalkan penutupan** muncul di layar remote.
 
-Pairing hanya sekali per TV (token disimpan di HP). Jika TV di-reset atau token tidak valid, HP akan meminta PIN lagi. PIN di TV berganti setiap kali pairing berhasil; lihat layar TV untuk PIN terbaru.
+---
+
+## Keamanan
+
+- PIN 6 digit dirotasi setiap pairing berhasil; 5 percobaan salah mengunci pairing 30 detik.
+- Token sesi 48 hex acak, disimpan di TV (SharedPreferences) dan HP, wajib di header `X-Auth-Token` untuk semua endpoint operasional.
+- Tidak ada token GitHub atau secret lain di dalam APK maupun riwayat git; secret hanya dipakai di runner Actions.
+- Komunikasi hanya HTTP di jaringan lokal (LAN), tanpa TLS. Jangan buka port server ke internet.
 
 ---
 
 ## Catatan & troubleshooting
 
-- **TV tidak ditemukan otomatis**: pastikan kedua perangkat satu subnet Wi-Fi dan router tidak mengisolasi klien (AP isolation / guest network). Gunakan input IP manual dengan alamat yang tampil di layar TV.
-- **PIN salah**: PIN berganti setelah pairing berhasil. Selalu ambil PIN terbaru dari layar TV. Setelah 5 kali salah, tunggu 30 detik.
-- **Tombol Tutup gagal / status "Aksesibilitas belum aktif"**: aktifkan lagi AccessibilityService di Pengaturan TV (peringatan merah di layar TV punya tombol langsung ke pengaturan), lalu buka ulang aplikasi TV.
-- **Daftar aplikasi kosong**: default hanya menampilkan aplikasi yang tidak berstatus `FLAG_STOPPED`. Tekan **Tampilkan Semua** / **Hanya Running** untuk melihat seluruh aplikasi non-sistem.
-- **Urutan tidak berubah setelah Izin Usage Access**: di sebagian TV menu Usage Access tidak tersedia; aplikasi tetap berjalan dengan urutan default (Aktif lebih dulu, lalu nama) tanpa crash. Setelah memberi izin, kembali ke aplikasi dan tekan **Muat Ulang**.
-- **Aplikasi "Aktif" tidak terdeteksi di Android 8+**: `ActivityManager.getRunningServices` dibatasi sistem untuk service milik sendiri di Android 8+, sehingga badge Aktif paling akurat di Android TV 7. Daftar default tetap menyaring `FLAG_STOPPED`.
-- **Force stop tidak berjalan di merek TV tertentu**: beberapa vendor mengganti teks tombol atau struktur halaman Info aplikasi. Service mencocokkan teks Inggris/Indonesia dan resource id `force_stop_button`; jika tetap gagal, langkah dilewati setelah 9 detik dan antrean lanjut.
-- **Server berhenti setelah TV reboot**: `BootReceiver` mencoba menyalakan service lagi, tetapi sebagian TV membatasi autostart aplikasi pihak ketiga. Buka manual aplikasi Remot TV bila perlu.
-- **Port 8080 bentrok**: TV otomatis pindah ke port acak; gunakan alamat lengkap yang tampil di layar TV (NSD selalu membawa port yang benar).
-- **HTTP cleartext**: komunikasi hanya di jaringan lokal (LAN) dan TV tidak memakai TLS. Jangan buka port server ke internet.
-- **Tidak ada build lokal**: jangan jalankan `gradle` di mesin ini; semua build lewat GitHub Actions.
+- **TV tidak ditemukan otomatis**: pastikan satu subnet Wi-Fi tanpa AP isolation. Gunakan input IP manual dengan alamat di layar TV.
+- **PIN salah**: selalu ambil PIN terbaru dari layar TV. Setelah 5 kali salah, tunggu 30 detik.
+- **Tombol Tutup gagal / "Aksesibilitas belum aktif"**: aktifkan ulang AccessibilityService di Pengaturan TV, lalu buka ulang aplikasi.
+- **Daftar aplikasi kosong**: default hanya aplikasi tidak `FLAG_STOPPED`. Tekan **Tampilkan Semua**.
+- **Urutan tidak berubah setelah Usage Access**: sebagian TV tidak punya menu Usage Access; aplikasi tetap memakai urutan default tanpa crash.
+- **Force stop tidak berjalan di merek TV tertentu**: service mencocokkan teks Inggris/Indonesia dan resource id `force_stop_button`; jika gagal setelah 9 detik dihitung gagal dan antrean lanjut.
+- **Overlay tidak muncul / Back tidak membatalkan**: pastikan layanan aksesibilitas diaktifkan ulang setelah update agar konfigurasi `flagRequestFilterKeyEvents` terbaca.
+- **Gagal cek update**: offline atau kena rate limit GitHub (60 req/jam tanpa token) hanya menampilkan pesan; coba lagi nanti lewat tombol **Cek update**.
+- **Android 8+ meminta izin pemasangan**: aktifkan "Allow from this source" untuk Remot TV di halaman yang terbuka, lalu cek update lagi.
+- **Server berhenti setelah TV reboot**: `BootReceiver` mencoba menyalakan lagi, tetapi sebagian TV membatasi autostart; buka manual aplikasi Remot TV.
+- **Port 8080 bentrok**: TV pindah ke port acak; gunakan alamat lengkap di layar TV (NSD membawa port yang benar).
 
 ---
 
@@ -184,10 +213,13 @@ remot-tv/
 │  └─ src/main/
 │     ├─ AndroidManifest.xml
 │     ├─ java/com/remottv/tv/
-│     │  ├─ MainActivity.kt        (daftar running + multi-select D-pad + panel samping)
+│     │  ├─ MainActivity.kt        (grid RecyclerView + panel sekunder + dialog pengecualian)
+│     │  ├─ AppGridAdapter.kt      (kartu grid + fokus D-pad)
 │     │  ├─ AppRepository.kt       (filter FLAG_STOPPED/Aktif/UsageStats + eksklusi)
-│     │  ├─ RemoteService.kt       (HTTP server + NSD + foreground)
-│     │  ├─ ForceStopService.kt    (AccessibilityService)
+│     │  ├─ Exclusions.kt          (pengecualian Tutup Semua, permanen)
+│     │  ├─ RemoteService.kt       (HTTP server + NSD + token persisten)
+│     │  ├─ ForceStopService.kt    (AccessibilityService + overlay + batal + hasil)
+│     │  ├─ UpdateChecker.kt       (GitHub Releases + FileProvider)
 │     │  ├─ ServerState.kt
 │     │  └─ BootReceiver.kt
 │     └─ res/...
@@ -196,7 +228,8 @@ remot-tv/
    └─ src/main/
       ├─ AndroidManifest.xml
       ├─ java/com/remottv/phone/
-      │  ├─ MainActivity.kt
-      │  └─ TvClient.kt
+      │  ├─ MainActivity.kt        (scanner, Terakhir terhubung, remote, update)
+      │  ├─ TvClient.kt
+      │  └─ UpdateChecker.kt
       └─ res/...
 ```

@@ -62,6 +62,7 @@ class MainActivity : AppCompatActivity() {
     private var remoteSubtitle: TextView? = null
     private var toggleAllButton: Button? = null
     private var appsSectionLabel: TextView? = null
+    private var cancelCloseButton: Button? = null
     private var showAllApps = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +70,7 @@ class MainActivity : AppCompatActivity() {
         prefs = getSharedPreferences("remot_tv", MODE_PRIVATE)
         acquireMulticastLock()
         showScanner()
+        autoCheckUpdate()
     }
 
     override fun onDestroy() {
@@ -156,6 +158,7 @@ class MainActivity : AppCompatActivity() {
         remoteSubtitle = null
         toggleAllButton = null
         appsSectionLabel = null
+        cancelCloseButton = null
         showAllApps = false
 
         val root = LinearLayout(this)
@@ -232,6 +235,12 @@ class MainActivity : AppCompatActivity() {
         val lpSearch = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lpSearch.topMargin = dp(10)
         root.addView(searchBtn, lpSearch)
+
+        val updateBtn = makeButton("Cek Update", Color.parseColor("#3B2D26"), 48, 15f)
+        updateBtn.setOnClickListener { manualCheckUpdate() }
+        val lpUpdate = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lpUpdate.topMargin = dp(8)
+        root.addView(updateBtn, lpUpdate)
 
         val tips = tvLabel(
             "Langkah di TV:\n" +
@@ -746,9 +755,34 @@ class MainActivity : AppCompatActivity() {
         root.addView(header)
 
         val status = tvLabel("Siap digunakan.", 13f, Color.parseColor("#E9BDA4"), bold = true)
+        val statusRow = LinearLayout(this)
+        statusRow.orientation = LinearLayout.HORIZONTAL
+        statusRow.gravity = Gravity.CENTER_VERTICAL
         status.setPadding(dp(4), dp(10), 0, dp(4))
-        root.addView(status)
+        statusRow.addView(status, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         remoteStatus = status
+        val updateBtn = makeButton("Cek update", Color.parseColor("#3B2D26"), 36, 12f)
+        updateBtn.setOnClickListener { manualCheckUpdate() }
+        statusRow.addView(updateBtn, LinearLayout.LayoutParams(dp(104), ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(statusRow)
+
+        val cancelBtn = makeButton("Batalkan penutupan", Color.parseColor("#5C2E28"), 48, 14f, Color.parseColor("#FFDAD4"))
+        cancelBtn.visibility = View.GONE
+        cancelBtn.setOnClickListener {
+            cancelBtn.visibility = View.GONE
+            setRemoteStatus("Membatalkan penutupan...")
+            executor.execute {
+                try {
+                    TvClient(device.host, device.port).cancelClose(token)
+                    postUi { setRemoteStatus("Dibatalkan dari HP ✓") }
+                    waitForIdleAndReload(device, token)
+                } catch (e: Exception) {
+                    postUi { setRemoteStatus("Gagal membatalkan: ${e.message}") }
+                }
+            }
+        }
+        root.addView(cancelBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+        cancelCloseButton = cancelBtn
 
         // Navigasi dasar
         val navRow = LinearLayout(this)
@@ -921,7 +955,10 @@ class MainActivity : AppCompatActivity() {
                 val msg = res.optString("message", "")
                 val count = res.optInt("count", 0)
                 if (reloadAfter) {
-                    postUi { setRemoteStatus("TV sedang memproses force stop... daftar akan dimuat ulang otomatis.") }
+                    postUi {
+                        setRemoteStatus("TV sedang memproses force stop... daftar akan dimuat ulang otomatis.")
+                        cancelCloseButton?.visibility = View.VISIBLE
+                    }
                     waitForIdleAndReload(device, token)
                 } else {
                     val done = when {
@@ -971,12 +1008,14 @@ class MainActivity : AppCompatActivity() {
             val includeAll = showAllApps
             val apps = client.listApps(token, includeAll)
             postUi {
+                cancelCloseButton?.visibility = View.GONE
                 fillApps(apps)
-                remoteSubtitle?.text = "Terhubung ke ${device.name}\n${device.host}:${device.port} • ${apps.size} aplikasi"
+                remoteSubtitle?.text = "Terhubung ke ${device.name}"
                 setRemoteStatus("Daftar dimuat ulang setelah force stop ✓")
             }
         } catch (e: TvClient.ApiException) {
             postUi {
+                cancelCloseButton?.visibility = View.GONE
                 if (e.apiCode == "unauthorized" || e.httpCode == 401) {
                     prefs.edit().remove(tokenKey(device)).apply()
                     showScanner()
@@ -985,7 +1024,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         } catch (e: Exception) {
-            postUi { setRemoteStatus("Selesai, tetapi gagal memuat ulang: ${e.message}") }
+            postUi {
+                cancelCloseButton?.visibility = View.GONE
+                setRemoteStatus("Selesai, tetapi gagal memuat ulang: ${e.message}")
+            }
         }
     }
 
@@ -1012,6 +1054,83 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 postUi { setRemoteStatus("Gagal memuat: ${e.message}") }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ update
+
+    private fun autoCheckUpdate() {
+        val checker = UpdateChecker(applicationContext)
+        if (!checker.shouldAutoCheck()) return
+        checker.markAutoChecked()
+        executor.execute {
+            try {
+                val info = checker.check() ?: return@execute
+                if (info.version == checker.dismissedVersion()) return@execute
+                postUi { showUpdateDialog(checker, info) }
+            } catch (_: Exception) {
+                // Gagal cek (offline / rate limit) tidak boleh crash.
+            }
+        }
+    }
+
+    private fun manualCheckUpdate() {
+        val checker = UpdateChecker(applicationContext)
+        Toast.makeText(this, "Mengecek update...", Toast.LENGTH_SHORT).show()
+        scannerStatus?.text = "Mengecek update..."
+        executor.execute {
+            try {
+                val info = checker.check()
+                postUi {
+                    if (info == null) {
+                        val msg = "Sudah versi terbaru (${checker.currentVersion()})"
+                        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                        if (scannerStatus?.text == "Mengecek update...") scannerStatus?.text = msg
+                    } else {
+                        showUpdateDialog(checker, info)
+                    }
+                }
+            } catch (e: Exception) {
+                postUi {
+                    val msg = "Gagal cek update: ${e.message ?: "tidak ada koneksi"}"
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                    if (scannerStatus?.text == "Mengecek update...") scannerStatus?.text = msg
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(checker: UpdateChecker, info: UpdateChecker.Info) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle("Update tersedia: v${info.version}")
+            .setMessage("Versi terpasang ${checker.currentVersion()}. Unduh dan pasang remot-phone.apk?")
+            .setNegativeButton("Nanti", null)
+            .setPositiveButton("Unduh") { _, _ -> downloadAndInstall(checker, info) }
+            .show()
+    }
+
+    private fun downloadAndInstall(checker: UpdateChecker, info: UpdateChecker.Info) {
+        Toast.makeText(this, "Mengunduh update v${info.version}...", Toast.LENGTH_SHORT).show()
+        executor.execute {
+            try {
+                val apk = checker.download(info)
+                postUi {
+                    if (isFinishing || isDestroyed) return@postUi
+                    if (checker.needsInstallPermission()) {
+                        Toast.makeText(this, "Izinkan pemasangan dari Remot TV, lalu cek update lagi.", Toast.LENGTH_LONG).show()
+                        checker.openInstallPermissionSettings()
+                    } else {
+                        try {
+                            checker.install(apk)
+                        } catch (e: Exception) {
+                            Toast.makeText(this, "Gagal membuka pemasang: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                postUi { Toast.makeText(this, "Gagal unduh update: ${e.message}", Toast.LENGTH_LONG).show() }
             }
         }
     }

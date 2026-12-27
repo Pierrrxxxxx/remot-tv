@@ -215,10 +215,35 @@ class RemoteService : Service() {
         }
 
         if (method == "GET" && path == "/api/state") {
+            val res = ForceStopService.lastResult()
             return 200 to JSONObject()
                 .put("ok", true)
                 .put("busy", ForceStopService.isBusy())
                 .put("accessibility", ForceStopService.isReady())
+                .put("progress", ForceStopService.progress())
+                .put("closedOk", res[0])
+                .put("closedFail", res[1])
+        }
+
+        if (method == "POST" && path == "/api/cancel") {
+            val ok = ForceStopService.cancel()
+            return 200 to JSONObject().put("ok", true).put("cancelled", ok)
+        }
+
+        if (method == "GET" && path == "/api/exceptions") {
+            val arr = JSONArray()
+            for (p in Exclusions.load(applicationContext).sorted()) arr.put(p)
+            return 200 to JSONObject().put("ok", true).put("packages", arr)
+        }
+
+        if (method == "POST" && path == "/api/exceptions") {
+            val json = parseJson(body)
+            val pkg = json.optString("package", "").trim()
+            if (pkg.isBlank()) return 400 to errorJson("Package kosong")
+            val excluded = json.optBoolean("excluded", true)
+            Exclusions.setExcluded(applicationContext, pkg, excluded)
+            mainHandler.post { sendBroadcast(Intent(ACTION_EXCEPTIONS_CHANGED).setPackage(packageName)) }
+            return 200 to JSONObject().put("ok", true).put("excluded", excluded)
         }
 
         if (method == "GET" && path == "/api/apps") {
@@ -254,7 +279,8 @@ class RemoteService : Service() {
         }
 
         if (method == "POST" && path == "/api/close_all") {
-            val pkgs = listApps(false).map { it.packageName }
+            // Pengecualian dan Remot TV sendiri tidak ikut ditutup.
+            val pkgs = Exclusions.filterCloseAll(applicationContext, listApps(false).map { it.packageName })
             if (!ForceStopService.isReady()) {
                 return 409 to errorJson("Aksesibilitas belum aktif di TV").put("code", "accessibility_off")
             }
@@ -542,5 +568,6 @@ class RemoteService : Service() {
         private const val TOKEN_PREFS = "remot_tv_tokens"
         private const val KEY_TOKENS = "tokens"
         const val NSD_SERVICE_TYPE = "_remotetv._tcp."
+        const val ACTION_EXCEPTIONS_CHANGED = "com.remottv.tv.EXCEPTIONS_CHANGED"
     }
 }

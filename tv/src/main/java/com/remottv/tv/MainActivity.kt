@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -22,13 +23,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.concurrent.Executors
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import java.util.concurrent.Executors
 
 /**
  * Layar utama TV (landscape 16:9):
@@ -52,6 +53,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gridAdapter: AppGridAdapter
     private lateinit var btnCloseSelected: Button
     private lateinit var btnToggleAll: Button
+    private lateinit var btnAccess: Button
+    private lateinit var btnSideUsage: Button
+    private lateinit var btnExceptions: Button
+    private lateinit var btnUpdate: Button
+    private var pendingResult: String? = null
 
     private val selected = LinkedHashSet<String>()
     private var currentApps: List<TvApp> = emptyList()
@@ -78,7 +84,8 @@ class MainActivity : AppCompatActivity() {
             val busy = ForceStopService.isBusy()
             if (wasBusy && !busy) {
                 wasBusy = false
-                actionStatus.text = "Daftar dimuat ulang setelah force stop ✓"
+                actionStatus.text = pendingResult ?: "Daftar dimuat ulang setelah force stop ✓"
+                pendingResult = null
                 loadAppsAsync()
             }
             handler.postDelayed(this, 1000L)
@@ -92,6 +99,108 @@ class MainActivity : AppCompatActivity() {
         startRemoteService()
         handler.post(refresher)
         loadAppsAsync()
+        handleResultIntent(intent)
+        autoCheckUpdate()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleResultIntent(intent)
+    }
+
+    private fun handleResultIntent(intent: Intent?) {
+        if (intent == null) return
+        if (!intent.hasExtra(ForceStopService.EXTRA_CLOSED_OK)) return
+        val ok = intent.getIntExtra(ForceStopService.EXTRA_CLOSED_OK, 0)
+        val fail = intent.getIntExtra(ForceStopService.EXTRA_CLOSED_FAIL, 0)
+        val cancelled = intent.getBooleanExtra(ForceStopService.EXTRA_CLOSED_CANCELLED, false)
+        val text = if (cancelled) {
+            "Dibatalkan: $ok berhasil, $fail gagal"
+        } else if (fail == 0) {
+            "Selesai: $ok berhasil, 0 gagal"
+        } else {
+            "Selesai: $ok berhasil, $fail gagal"
+        }
+        pendingResult = text
+        actionStatus.text = text
+        intent.removeExtra(ForceStopService.EXTRA_CLOSED_OK)
+        loadAppsAsync()
+    }
+
+    private fun autoCheckUpdate() {
+        val checker = UpdateChecker(applicationContext)
+        if (!checker.shouldAutoCheck()) return
+        checker.markAutoChecked()
+        Thread {
+            try {
+                val info = checker.check() ?: return@Thread
+                if (info.version == checker.dismissedVersion()) return@Thread
+                handler.post {
+                    if (!isFinishing && !isDestroyed) showUpdateDialog(checker, info, auto = true)
+                }
+            } catch (_: Exception) {
+                // Gagal cek (offline / rate limit) tidak boleh crash.
+            }
+        }.start()
+    }
+
+    private fun manualCheckUpdate() {
+        val checker = UpdateChecker(applicationContext)
+        actionStatus.text = "Mengecek update..."
+        Thread {
+            try {
+                val info = checker.check()
+                handler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (info == null) {
+                        actionStatus.text = "Sudah versi terbaru (${checker.currentVersion()})"
+                    } else {
+                        showUpdateDialog(checker, info, auto = false)
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    if (!isFinishing && !isDestroyed) actionStatus.text = "Gagal cek update: ${e.message ?: "tidak ada koneksi"}"
+                }
+            }
+        }.start()
+    }
+
+    private fun showUpdateDialog(checker: UpdateChecker, info: UpdateChecker.Info, auto: Boolean) {
+        AlertDialog.Builder(this)
+            .setTitle("Update tersedia: v${info.version}")
+            .setMessage("Versi terpasang ${checker.currentVersion()}. Unduh dan pasang remot-tv.apk?")
+            .setNegativeButton("Nanti", null)
+            .setPositiveButton("Unduh") { _, _ -> downloadAndInstall(checker, info) }
+            .show()
+    }
+
+    private fun downloadAndInstall(checker: UpdateChecker, info: UpdateChecker.Info) {
+        actionStatus.text = "Mengunduh update v${info.version}..."
+        Thread {
+            try {
+                val apk = checker.download(info)
+                handler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (checker.needsInstallPermission()) {
+                        actionStatus.text = "Izinkan pemasangan dari Remot TV, lalu cek update lagi."
+                        checker.openInstallPermissionSettings()
+                    } else {
+                        actionStatus.text = "Membuka pemasang untuk v${info.version}..."
+                        try {
+                            checker.install(apk)
+                        } catch (e: Exception) {
+                            actionStatus.text = "Gagal membuka pemasang: ${e.message}"
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    if (!isFinishing && !isDestroyed) actionStatus.text = "Gagal unduh update: ${e.message}"
+                }
+            }
+        }.start()
     }
 
     override fun onDestroy() {
@@ -222,7 +331,10 @@ class MainActivity : AppCompatActivity() {
             actionStatus.text = "Memuat ulang daftar..."
             loadAppsAsync()
         }
-        row1.addView(btnRefresh, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f))
+        row1.addView(btnRefresh, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f).apply { marginEnd = dp(8) })
+        btnExceptions = makeButton("Pengecualian (0)", 40, 12f)
+        btnExceptions.setOnClickListener { showExceptionsDialog() }
+        row1.addView(btnExceptions, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.1f))
         left.addView(row1, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         // Grid aplikasi mengisi sisa tinggi, bisa di-scroll.
@@ -262,62 +374,60 @@ class MainActivity : AppCompatActivity() {
 
         val side = LinearLayout(this)
         side.orientation = LinearLayout.VERTICAL
-        side.setPadding(dp(16), dp(14), dp(16), dp(14))
-        side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 26)
+        side.setPadding(dp(14), dp(12), dp(14), dp(12))
+        side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 22)
         sideScroll.addView(side, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         side.addView(textView("Hubungkan HP ke", 11f, R.color.text_dim))
-        sideName = textView(ServerState.tvName, 17f, R.color.text, bold = true)
-        sideName.setPadding(0, dp(2), 0, 0)
+        sideName = textView(ServerState.tvName, 16f, R.color.text, bold = true)
+        sideName.maxLines = 1
+        sideName.ellipsize = TextUtils.TruncateAt.END
         side.addView(sideName)
         sideAddress = textView("-", 13f, R.color.accent, bold = true)
         sideAddress.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        sideAddress.setSingleLine(true)
         sideAddress.setTextIsSelectable(true)
         side.addView(sideAddress)
 
         val pinBox = LinearLayout(this)
         pinBox.orientation = LinearLayout.HORIZONTAL
         pinBox.gravity = Gravity.CENTER_VERTICAL
-        pinBox.setPadding(dp(12), dp(8), dp(12), dp(8))
-        pinBox.background = roundedBg(Color.parseColor("#3A2B24"), 18)
+        pinBox.setPadding(dp(10), dp(6), dp(8), dp(6))
+        pinBox.background = roundedBg(Color.parseColor("#3A2B24"), 16)
         val pinCol = LinearLayout(this)
         pinCol.orientation = LinearLayout.VERTICAL
-        pinCol.addView(textView("PIN pairing", 11f, R.color.text_dim))
-        sidePin = textView(ServerState.pin, 24f, R.color.text, bold = true)
+        pinCol.addView(textView("PIN pairing", 10f, R.color.text_dim))
+        sidePin = textView(ServerState.pin, 22f, R.color.text, bold = true)
         sidePin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
         pinCol.addView(sidePin)
         pinBox.addView(pinCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        val btnPin = makeButton("PIN Baru", 38, 12f)
+        val btnPin = makeButton("PIN Baru", 36, 12f)
         btnPin.setOnClickListener {
             ServerState.newPin()
             refreshSide()
         }
-        pinBox.addView(btnPin, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
-        side.addView(pinBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
+        pinBox.addView(btnPin, LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(pinBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         val pinHint = textView("Berganti otomatis setelah dipakai pairing", 10f, R.color.text_dim)
-        pinHint.setPadding(dp(2), dp(4), 0, 0)
+        pinHint.maxLines = 1
+        pinHint.setPadding(dp(2), dp(3), 0, 0)
         side.addView(pinHint)
 
-        // Status aksesibilitas
+        // Status aksesibilitas (tombol aktivasi hanya tampil bila belum aktif).
         side.addView(statusCard("Aksesibilitas", true))
-        val btnAccess = makeButton("Aktifkan Aksesibilitas", 40, 13f)
+        btnAccess = makeButton("Aktifkan Aksesibilitas", 38, 13f)
         btnAccess.setOnClickListener { openAccessibilitySettings() }
-        side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
-        // Status usage access
+        // Status usage access (tombol pengaturan hanya tampil bila belum aktif).
         side.addView(statusCard("Akses penggunaan", false))
-        val btnSideUsage = makeButton("Pengaturan Usage Access", 40, 13f)
+        btnSideUsage = makeButton("Pengaturan Usage Access", 38, 13f)
         btnSideUsage.setOnClickListener { openUsageAccessSettings() }
-        side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
-        val guide = textView(
-            "TV bisa dipakai mandiri tanpa HP. Tekan OK pada aplikasi untuk memilih, lalu \"Tutup Terpilih\". " +
-                "Launcher, keyboard, aplikasi sistem, CetusPlay, dan Remot TV tidak pernah ditutup.",
-            10f, R.color.text_dim
-        )
-        guide.setLineSpacing(0f, 1.15f)
-        guide.setPadding(dp(2), dp(10), dp(2), 0)
-        side.addView(guide)
+        btnUpdate = makeButton("Cek update", 36, 12f)
+        btnUpdate.setOnClickListener { manualCheckUpdate() }
+        side.addView(btnUpdate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
 
         // Fokus awal D-pad ke tombol utama setelah view terpasang.
         root.post { if (!hasWindowFocus() || currentFocus == null) btnCloseSelected.requestFocus() }
@@ -327,16 +437,17 @@ class MainActivity : AppCompatActivity() {
     private fun statusCard(title: String, accessibility: Boolean): View {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
-        card.setPadding(dp(12), dp(8), dp(12), dp(8))
-        card.background = roundedBg(ContextCompat.getColor(this, R.color.panel_strong), 16)
+        card.setPadding(dp(10), dp(6), dp(10), dp(6))
+        card.background = roundedBg(ContextCompat.getColor(this, R.color.panel_strong), 14)
         card.addView(textView(title, 13f, R.color.text, bold = true))
         val status = textView("", 12f, R.color.text_dim)
-        status.maxLines = 2
+        status.maxLines = 1
+        status.ellipsize = TextUtils.TruncateAt.END
         card.addView(status)
         if (accessibility) sideAccessibility = status else sideUsage = status
         return card.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(10)
+                topMargin = dp(8)
             }
         }
     }
@@ -438,7 +549,11 @@ class MainActivity : AppCompatActivity() {
             actionStatus.text = "Aksesibilitas belum aktif. Aktifkan dulu lewat panel kanan."
             return
         }
-        val pkgs = currentApps.map { it.packageName }
+        val pkgs = Exclusions.filterCloseAll(this, currentApps.map { it.packageName })
+        if (pkgs.isEmpty()) {
+            actionStatus.text = "Semua aplikasi ada di daftar pengecualian."
+            return
+        }
         if (ForceStopService.enqueue(pkgs)) {
             actionStatus.text = "Menutup semua aplikasi (${pkgs.size}) di daftar..."
             selected.clear()
@@ -470,14 +585,39 @@ class MainActivity : AppCompatActivity() {
             sideAccessibility.setTextColor(ContextCompat.getColor(this, R.color.danger_text))
         }
         warningLine.visibility = if (enabled && ready) View.GONE else View.VISIBLE
+        btnAccess.visibility = if (enabled && ready) View.GONE else View.VISIBLE
 
         if (AppRepository.hasUsageAccess(this)) {
-            sideUsage.text = "Aktif, urut berdasarkan pemakaian"
+            sideUsage.text = "Aktif · urut pemakaian"
             sideUsage.setTextColor(ContextCompat.getColor(this, R.color.ok))
+            btnSideUsage.visibility = View.GONE
         } else {
-            sideUsage.text = "Belum aktif, urutan default"
+            sideUsage.text = "Belum aktif · urutan default"
             sideUsage.setTextColor(ContextCompat.getColor(this, R.color.accent))
+            btnSideUsage.visibility = View.VISIBLE
         }
+        btnExceptions.text = "Pengecualian (${Exclusions.load(this).size})"
+    }
+
+    private fun showExceptionsDialog() {
+        val apps = currentApps
+        if (apps.isEmpty()) {
+            actionStatus.text = "Tidak ada aplikasi di daftar."
+            return
+        }
+        val excluded = Exclusions.load(this).toMutableSet()
+        val labels = apps.map { it.label }.toTypedArray()
+        val checked = apps.map { excluded.contains(it.packageName) }.toBooleanArray()
+        AlertDialog.Builder(this)
+            .setTitle("Pengecualian Tutup Semua")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
+                val pkg = apps[which].packageName
+                if (isChecked) excluded.add(pkg) else excluded.remove(pkg)
+                Exclusions.save(applicationContext, excluded)
+                btnExceptions.text = "Pengecualian (${excluded.size})"
+            }
+            .setPositiveButton("Selesai", null)
+            .show()
     }
 
     private fun isAccessibilityEnabled(): Boolean {
