@@ -52,6 +52,7 @@ class RemoteService : Service() {
         super.onCreate()
         ServerState.tvName = "RemotTV-${Build.MODEL.replace(Regex("[^A-Za-z0-9-]"), "")}"
         if (ServerState.pin == "000000") ServerState.newPin()
+        loadTokens()
         createNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
         startServer()
@@ -293,9 +294,30 @@ class RemoteService : Service() {
         failedPairCount.set(0)
         val token = ServerState.newToken()
         tokens.add(token)
+        saveTokens()
         // PIN sekali pakai: setelah pairing berhasil, PIN dirotasi.
         ServerState.newPin()
         return 200 to JSONObject().put("ok", true).put("token", token)
+    }
+
+    // Token pairing disimpan di SharedPreferences agar tetap berlaku setelah
+    // service/aplikasi TV direstart atau PIN berganti.
+    private fun loadTokens() {
+        try {
+            val prefs = getSharedPreferences(TOKEN_PREFS, MODE_PRIVATE)
+            val saved = prefs.getStringSet(KEY_TOKENS, null) ?: return
+            for (t in saved) if (!t.isNullOrBlank()) tokens.add(t)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun saveTokens() {
+        try {
+            getSharedPreferences(TOKEN_PREFS, MODE_PRIVATE).edit()
+                .putStringSet(KEY_TOKENS, HashSet(tokens))
+                .apply()
+        } catch (_: Exception) {
+        }
     }
 
     private fun handleAction(action: String, pkg: String): Pair<Int, JSONObject> {
@@ -517,6 +539,8 @@ class RemoteService : Service() {
         const val CHANNEL_ID = "remot_tv_server"
         const val NOTIFICATION_ID = 1001
         const val PREFERRED_PORT = 8080
+        private const val TOKEN_PREFS = "remot_tv_tokens"
+        private const val KEY_TOKENS = "tokens"
         const val NSD_SERVICE_TYPE = "_remotetv._tcp."
     }
 }

@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
 
     data class TvDevice(val name: String, val host: String, val port: Int)
 
+    data class RecentSession(val name: String, val host: String, val port: Int, val token: String)
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var prefs: SharedPreferences
@@ -53,6 +55,8 @@ class MainActivity : AppCompatActivity() {
 
     private var scannerStatus: TextView? = null
     private var deviceListContainer: LinearLayout? = null
+    private var recentContainer: LinearLayout? = null
+    private var recentSection: LinearLayout? = null
     private var remoteStatus: TextView? = null
     private var remoteAppsContainer: LinearLayout? = null
     private var remoteSubtitle: TextView? = null
@@ -145,6 +149,8 @@ class MainActivity : AppCompatActivity() {
         currentToken = null
         scannerStatus = null
         deviceListContainer = null
+        recentContainer = null
+        recentSection = null
         remoteStatus = null
         remoteAppsContainer = null
         remoteSubtitle = null
@@ -167,8 +173,21 @@ class MainActivity : AppCompatActivity() {
         sub.setPadding(0, dp(4), 0, dp(14))
         root.addView(sub)
 
+        // Terakhir terhubung: sekali ketuk langsung konek tanpa PIN.
+        val recentSectionView = LinearLayout(this)
+        recentSectionView.orientation = LinearLayout.VERTICAL
+        val recentTitle = tvLabel("Terakhir terhubung", 15f, Color.parseColor("#F4DFD3"), bold = true)
+        recentTitle.setPadding(0, dp(2), 0, dp(6))
+        recentSectionView.addView(recentTitle)
+        val recentList = LinearLayout(this)
+        recentList.orientation = LinearLayout.VERTICAL
+        recentSectionView.addView(recentList)
+        recentContainer = recentList
+        recentSection = recentSectionView
+        root.addView(recentSectionView)
+
         val status = tvLabel("Mencari TV di jaringan...", 15f, Color.parseColor("#E9BDA4"), bold = true)
-        status.setPadding(0, 0, 0, dp(8))
+        status.setPadding(0, dp(10), 0, dp(8))
         root.addView(status)
         scannerStatus = status
 
@@ -232,8 +251,208 @@ class MainActivity : AppCompatActivity() {
         scroll.addView(root)
         setContentView(scroll)
 
+        renderRecent()
         renderDeviceList()
         startDiscovery()
+    }
+
+    // ------------------------------------------------------------ recent sessions
+
+    private fun loadRecent(): List<RecentSession> {
+        val out = ArrayList<RecentSession>()
+        try {
+            val raw = prefs.getString(KEY_RECENT, null) ?: return out
+            val arr = org.json.JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val name = o.optString("name", "")
+                val host = o.optString("host", "")
+                val port = o.optInt("port", 0)
+                val token = o.optString("token", "")
+                if (name.isNotBlank() && host.isNotBlank() && port > 0 && token.isNotBlank()) {
+                    out.add(RecentSession(name, host, port, token))
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun saveRecent(list: List<RecentSession>) {
+        try {
+            val arr = org.json.JSONArray()
+            for (r in list) {
+                arr.put(
+                    org.json.JSONObject()
+                        .put("name", r.name).put("host", r.host).put("port", r.port).put("token", r.token)
+                )
+            }
+            prefs.edit().putString(KEY_RECENT, arr.toString()).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun rememberSession(device: TvDevice, token: String) {
+        val list = loadRecent().filterNot { it.name == device.name }.toMutableList()
+        list.add(0, RecentSession(device.name, device.host, device.port, token))
+        while (list.size > 8) list.removeAt(list.size - 1)
+        saveRecent(list)
+        postUi { renderRecent() }
+    }
+
+    private fun forgetSession(name: String) {
+        saveRecent(loadRecent().filterNot { it.name == name })
+        renderRecent()
+    }
+
+    private fun renderRecent() {
+        val container = recentContainer ?: return
+        container.removeAllViews()
+        val recent = loadRecent()
+        recentSection?.visibility = if (recent.isEmpty()) View.GONE else View.VISIBLE
+        for (r in recent) {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(dp(14), dp(10), dp(10), dp(10))
+            row.background = roundedBg(Color.parseColor("#281E19"), 18)
+            row.isClickable = true
+            row.setOnClickListener { connectToRecent(r) }
+
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.addView(tvLabel(r.name, 17f, bold = true))
+            col.addView(tvLabel("${r.host}:${r.port}", 12f, Color.parseColor("#D5C0B5")))
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            val del = makeButton("✕", Color.parseColor("#5C2E28"), 44, 16f, Color.parseColor("#FFDAD4"))
+            del.contentDescription = "Hapus ${r.name}"
+            del.setOnClickListener { forgetSession(r.name) }
+            row.addView(del, LinearLayout.LayoutParams(dp(48), dp(44)))
+
+            val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            lp.bottomMargin = dp(8)
+            container.addView(row, lp)
+        }
+    }
+
+    private fun connectToRecent(session: RecentSession) {
+        val saved = RecentSession(session.name, session.host, session.port, session.token)
+        currentDevice = TvDevice(saved.name, saved.host, saved.port)
+        scannerStatus?.text = "Menghubungkan ke ${saved.name}..."
+        executor.execute {
+            // 1) Coba langsung ke alamat tersimpan dengan token tersimpan.
+            try {
+                val client = TvClient(saved.host, saved.port)
+                val apps = client.listApps(saved.token)
+                postUi { showRemote(TvDevice(saved.name, saved.host, saved.port), saved.token, apps) }
+                return@execute
+            } catch (e: TvClient.ApiException) {
+                if (e.apiCode == "unauthorized" || e.httpCode == 401) {
+                    // Token tidak berlaku lagi: minta PIN.
+                    postUi {
+                        promptPin(TvDevice(saved.name, saved.host, saved.port), "Sesi tersimpan tidak berlaku, pasangkan ulang.")
+                    }
+                    return@execute
+                }
+                postUi { scannerStatus?.text = e.message ?: "Gagal terhubung ke TV" }
+                return@execute
+            } catch (_: Exception) {
+                // 2) Alamat mungkin berubah: cari ulang TV berdasarkan nama lewat NSD.
+            }
+
+            postUi { scannerStatus?.text = "Alamat ${saved.name} berubah, mencari ulang lewat NSD..." }
+            postUi {
+                startResolveByName(saved.name) { found ->
+                    if (found == null) {
+                        scannerStatus?.text = "${saved.name} tidak ditemukan di jaringan. Masukkan IP TV secara manual."
+                        renderRecent()
+                        return@startResolveByName
+                    }
+                    val moved = TvDevice(saved.name, found.first, found.second)
+                    rememberSession(moved, saved.token)
+                    executor.execute {
+                        try {
+                            val apps = TvClient(moved.host, moved.port).listApps(saved.token)
+                            postUi { showRemote(moved, saved.token, apps) }
+                        } catch (e: TvClient.ApiException) {
+                            if (e.apiCode == "unauthorized" || e.httpCode == 401) {
+                                postUi { promptPin(moved, "TV ditemukan di alamat baru. Pasangkan ulang.") }
+                            } else {
+                                postUi { scannerStatus?.text = e.message ?: "Gagal terhubung ke TV" }
+                            }
+                        } catch (e: Exception) {
+                            postUi { scannerStatus?.text = "Gagal terhubung: ${e.message}" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Cari TV di jaringan lewat NSD berdasarkan nama layanan. Callback dipanggil di main thread
+     * dengan host:port baru, atau null jika tidak ditemukan dalam batas waktu.
+     */
+    private fun startResolveByName(targetName: String, onResult: (Pair<String, Int>?) -> Unit) {
+        stopDiscovery()
+        val nm = try {
+            getSystemService(Context.NSD_SERVICE) as NsdManager
+        } catch (_: Exception) {
+            onResult(null)
+            return
+        }
+        nsdManager = nm
+        var finished = false
+        var discListener: NsdManager.DiscoveryListener? = null
+        var resolveListener: NsdManager.ResolveListener? = null
+        var timeout: Runnable? = null
+        val finish = { result: Pair<String, Int>? ->
+            if (!finished) {
+                finished = true
+                if (timeout != null) mainHandler.removeCallbacks(timeout)
+                try {
+                    if (discListener != null) nm.stopServiceDiscovery(discListener)
+                } catch (_: Exception) {
+                }
+                onResult(result)
+            }
+        }
+        timeout = Runnable { finish(null) }
+        mainHandler.postDelayed(timeout, 7000L)
+        resolveListener = object : NsdManager.ResolveListener {
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
+            override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                val host = serviceInfo.host?.hostAddress
+                val port = serviceInfo.port
+                if (!host.isNullOrBlank() && port > 0 && host != "127.0.0.1") {
+                    finish(host to port)
+                }
+            }
+        }
+        discListener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(regType: String) {}
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                if (finished) return
+                if (!serviceInfo.serviceType.startsWith("_remotetv._tcp")) return
+                if (serviceInfo.serviceName != targetName) return
+                try {
+                    nm.resolveService(serviceInfo, resolveListener)
+                } catch (_: Exception) {
+                }
+            }
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                finish(null)
+            }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+        }
+        try {
+            nm.discoverServices(TV_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discListener)
+        } catch (_: Exception) {
+            finish(null)
+        }
     }
 
     private fun renderDeviceList() {
@@ -410,6 +629,7 @@ class MainActivity : AppCompatActivity() {
                 if (!saved.isNullOrBlank()) {
                     try {
                         val apps = client.listApps(saved)
+                        rememberSession(device, saved)
                         postUi {
                             currentToken = saved
                             showRemote(device, saved, apps)
@@ -480,6 +700,7 @@ class MainActivity : AppCompatActivity() {
                 if (token.isBlank()) throw TvClient.ApiException("TV tidak mengirim token pairing")
                 val apps = client.listApps(token)
                 prefs.edit().putString(tokenKey(device), token).apply()
+                rememberSession(device, token)
                 postUi {
                     currentToken = token
                     showRemote(device, token, apps)
@@ -500,6 +721,8 @@ class MainActivity : AppCompatActivity() {
         currentToken = token
         scannerStatus = null
         deviceListContainer = null
+        recentContainer = null
+        recentSection = null
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
@@ -795,5 +1018,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val TV_SERVICE_TYPE = "_remotetv._tcp."
+        const val KEY_RECENT = "recent_sessions"
     }
 }
