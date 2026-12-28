@@ -4,13 +4,48 @@
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
+    <!-- Deep obsidian canvas -->
     <path
-        android:fillColor="#0F1720"
+        android:fillColor="#111318"
         android:pathData="M0,0h320v180h-320z" />
+    <!-- Subtle concentric Material You tonal rings -->
     <path
-        android:fillColor="#1B2735"
-        android:pathData="M40,45h240a10,10 0 0,1 10,10v70a10,10 0 0,1 -10,10h-240a10,10 0 0,1 -10,-10v-70a10,10 0 0,1 10,-10z" />
+        android:fillColor="#161A24"
+        android:pathData="M160,-10a100,100 0 1,0 0,200a100,100 0 1,0 0,-200z" />
     <path
-        android:fillColor="#2ECC71"
-        android:pathData="M120,70l70,20l-70,20z" />
+        android:fillColor="#1B212E"
+        android:pathData="M160,18a72,72 0 1,0 0,144a72,72 0 1,0 0,-144z" />
+    <!-- Minimalist TV screen -->
+    <path
+        android:fillColor="#1E222A"
+        android:strokeColor="#A8C7FA"
+        android:strokeWidth="5"
+        android:pathData="M100,45h104a14,14 0 0,1 14,14v52a14,14 0 0,1 -14,14h-104a14,14 0 0,1 -14,-14v-52a14,14 0 0,1 14,-14z" />
+    <path
+        android:fillColor="#1F3A5F"
+        android:fillAlpha="0.45"
+        android:pathData="M102,52h100a8,8 0 0,1 8,8v50a8,8 0 0,1 -8,8h-100a8,8 0 0,1 -8,-8v-50a8,8 0 0,1 8,-8z" />
+    <!-- Minimal rounded play mark -->
+    <path
+        android:fillColor="#D3E3FD"
+        android:pathData="M141,69.5a3,3 0 0,1 4.5,-2.6l21,12.1a3,3 0 0,1 0,5.2l-21,12.1a3,3 0 0,1 -4.5,-2.6z" />
+    <!-- Slim TV stand bar -->
+    <path
+        android:fillColor="#8AB4F8"
+        android:pathData="M126,134h52a3,3 0 0,1 0,6h-52a3,3 0 0,1 0,-6z" />
+    <!-- Companion minimalist remote pill -->
+    <path
+        android:fillColor="#262B35"
+        android:strokeColor="#8AB4F8"
+        android:strokeWidth="3.2"
+        android:pathData="M214,68a14,14 0 0,1 28,0v48a14,14 0 0,1 -28,0z" />
+    <path
+        android:fillColor="#A8C7FA"
+        android:pathData="M228,74a6,6 0 1,0 0,12a6,6 0 1,0 0,-12z" />
+    <path
+        android:fillColor="#9AA3B2"
+        android:pathData="M222,95h12a2,2 0 0,1 0,4h-12a2,2 0 0,1 0,-4z" />
+    <path
+        android:fillColor="#9AA3B2"
+        android:pathData="M222,106h12a2,2 0 0,1 0,4h-12a2,2 0 0,1 0,-4z" />
 </vector>

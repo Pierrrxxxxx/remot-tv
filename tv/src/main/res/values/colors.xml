@@ -1,19 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#19120E</color>
-    <color name="panel">#281E19</color>
-    <color name="panel_strong">#322620</color>
-    <color name="neutral">#3B2D26</color>
-    <color name="neutral_focus">#4A3A31</color>
-    <color name="neutral_pressed">#2E231E</color>
-    <color name="avatar">#5A4034</color>
-    <color name="accent">#E9BDA4</color>
-    <color name="accent_dark">#C9A08A</color>
-    <color name="on_accent">#432A1C</color>
-    <color name="ok">#C9D29B</color>
-    <color name="text">#F4DFD3</color>
-    <color name="text_dim">#D5C0B5</color>
-    <color name="danger">#5C2E28</color>
-    <color name="danger_text">#FFDAD4</color>
-    <color name="focus">#FFF4EC</color>
+    <!-- Material You Dark Minimalist (Slate-Obsidian + Soft Periwinkle Primary) -->
+    <color name="bg">#111318</color>
+    <color name="surface_low">#191C22</color>
+    <color name="panel">#1E222A</color>
+    <color name="panel_strong">#262B35</color>
+    <color name="neutral">#2F3542</color>
+    <color name="neutral_focus">#3B4354</color>
+    <color name="neutral_pressed">#252A34</color>
+    <color name="outline">#363D4C</color>
+    <color name="avatar">#2B3B52</color>
+    <color name="accent">#A8C7FA</color>
+    <color name="accent_dark">#8AB4F8</color>
+    <color name="on_accent">#062E6F</color>
+    <color name="primary_container">#1F3A5F</color>
+    <color name="primary_container_focus">#284A78</color>
+    <color name="on_primary_container">#D3E3FD</color>
+    <color name="ok">#A8DAB5</color>
+    <color name="text">#E3E6EC</color>
+    <color name="text_dim">#9AA3B2</color>
+    <color name="danger">#4C2326</color>
+    <color name="danger_focus">#632D31</color>
+    <color name="danger_pressed">#3A1A1C</color>
+    <color name="danger_text">#F9DEDC</color>
+    <color name="focus">#E3E6EC</color>
 </resources>

@@ -269,10 +269,11 @@ class MainActivity : AppCompatActivity() {
         ).toInt()
     }
 
-    private fun roundedBg(color: Int, radiusDp: Int): GradientDrawable {
+    private fun roundedBg(color: Int, radiusDp: Int, strokeColor: Int? = null): GradientDrawable {
         val g = GradientDrawable()
         g.setColor(color)
         g.cornerRadius = dp(radiusDp).toFloat()
+        if (strokeColor != null) g.setStroke(dp(1), strokeColor)
         return g
     }
 
@@ -289,6 +290,7 @@ class MainActivity : AppCompatActivity() {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, textSizeSp)
         b.setTypeface(Typeface.DEFAULT_BOLD)
         b.isAllCaps = false
+        b.letterSpacing = 0.01f
         b.background = ContextCompat.getDrawable(this, style)
         b.isFocusable = true
         b.isClickable = true
@@ -296,8 +298,9 @@ class MainActivity : AppCompatActivity() {
         b.minimumHeight = dp(heightDp)
         b.minWidth = 0
         b.minimumWidth = 0
-        b.setPadding(dp(8), 0, dp(8), 0)
+        b.setPadding(dp(12), 0, dp(12), 0)
         b.includeFontPadding = false
+        b.stateListAnimator = null
         return b
     }
 
@@ -329,9 +332,10 @@ class MainActivity : AppCompatActivity() {
         val titleRow = LinearLayout(this)
         titleRow.orientation = LinearLayout.HORIZONTAL
         titleRow.gravity = Gravity.CENTER_VERTICAL
-        val title = textView("Remot TV", 24f, R.color.text, bold = true)
+        val title = textView("Remot TV", 26f, R.color.text, bold = true)
+        title.letterSpacing = -0.02f
         titleRow.addView(title)
-        val subtitle = textView("  Tekan OK untuk memilih aplikasi", 12f, R.color.text_dim)
+        val subtitle = textView("  ·  Tekan OK untuk memilih", 12f, R.color.text_dim)
         titleRow.addView(subtitle, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         listStatus = textView("", 12f, R.color.text_dim)
         listStatus.gravity = Gravity.END
@@ -342,14 +346,20 @@ class MainActivity : AppCompatActivity() {
         // Status aksi / peringatan aksesibilitas (satu baris).
         actionStatus = textView("", 13f, R.color.accent, bold = true)
         actionStatus.maxLines = 1
-        actionStatus.setPadding(0, dp(4), 0, 0)
+        actionStatus.setPadding(0, dp(6), 0, 0)
         left.addView(actionStatus)
 
         warningLine = textView("Aksesibilitas belum aktif — tombol Tutup tidak akan bekerja.", 12f, R.color.danger_text, bold = true)
         warningLine.maxLines = 1
-        warningLine.setPadding(0, dp(4), 0, 0)
+        warningLine.background = roundedBg(ContextCompat.getColor(this, R.color.danger), 12)
+        warningLine.setPadding(dp(12), dp(6), dp(12), dp(6))
         warningLine.visibility = View.GONE
-        left.addView(warningLine)
+        left.addView(
+            warningLine,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            }
+        )
 
         // Satu baris tombol ringkas: utama, bahaya, lalu tombol kecil.
         val row1 = LinearLayout(this)
@@ -424,31 +434,43 @@ class MainActivity : AppCompatActivity() {
 
         val side = LinearLayout(this)
         side.orientation = LinearLayout.VERTICAL
-        side.setPadding(dp(14), dp(12), dp(14), dp(12))
-        side.background = roundedBg(ContextCompat.getColor(this, R.color.panel), 22)
+        side.setPadding(dp(16), dp(14), dp(16), dp(14))
+        side.background = roundedBg(
+            ContextCompat.getColor(this, R.color.panel),
+            24,
+            ContextCompat.getColor(this, R.color.outline)
+        )
         sideScroll.addView(side, android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         side.addView(textView("Hubungkan HP ke", 11f, R.color.text_dim))
-        sideName = textView(ServerState.tvName, 16f, R.color.text, bold = true)
+        sideName = textView(ServerState.tvName, 17f, R.color.text, bold = true)
         sideName.maxLines = 1
         sideName.ellipsize = TextUtils.TruncateAt.END
+        sideName.setPadding(0, dp(2), 0, 0)
         side.addView(sideName)
         sideAddress = textView("-", 13f, R.color.accent, bold = true)
         sideAddress.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
         sideAddress.setSingleLine(true)
         sideAddress.setTextIsSelectable(true)
+        sideAddress.setPadding(0, dp(2), 0, 0)
         side.addView(sideAddress)
 
         val pinBox = LinearLayout(this)
         pinBox.orientation = LinearLayout.HORIZONTAL
         pinBox.gravity = Gravity.CENTER_VERTICAL
-        pinBox.setPadding(dp(10), dp(6), dp(8), dp(6))
-        pinBox.background = roundedBg(Color.parseColor("#3A2B24"), 16)
+        pinBox.setPadding(dp(12), dp(8), dp(8), dp(8))
+        pinBox.background = roundedBg(
+            ContextCompat.getColor(this, R.color.panel_strong),
+            18,
+            ContextCompat.getColor(this, R.color.outline)
+        )
         val pinCol = LinearLayout(this)
         pinCol.orientation = LinearLayout.VERTICAL
         pinCol.addView(textView("PIN pairing", 10f, R.color.text_dim))
-        sidePin = textView(ServerState.pin, 22f, R.color.text, bold = true)
+        sidePin = textView(ServerState.pin, 24f, R.color.text, bold = true)
         sidePin.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+        sidePin.letterSpacing = 0.12f
+        sidePin.setPadding(0, dp(2), 0, 0)
         pinCol.addView(sidePin)
         pinBox.addView(pinCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val btnPin = makeButton("PIN Baru", 36, 12f)
@@ -456,28 +478,28 @@ class MainActivity : AppCompatActivity() {
             ServerState.newPin()
             refreshSide()
         }
-        pinBox.addView(btnPin, LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
-        side.addView(pinBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        pinBox.addView(btnPin, LinearLayout.LayoutParams(dp(82), ViewGroup.LayoutParams.WRAP_CONTENT))
+        side.addView(pinBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
         val pinHint = textView("Berganti otomatis setelah dipakai pairing", 10f, R.color.text_dim)
         pinHint.maxLines = 1
-        pinHint.setPadding(dp(2), dp(3), 0, 0)
+        pinHint.setPadding(dp(2), dp(4), 0, 0)
         side.addView(pinHint)
 
         // Status aksesibilitas (tombol aktivasi hanya tampil bila belum aktif).
         side.addView(statusCard("Aksesibilitas", true))
-        btnAccess = makeButton("Aktifkan Aksesibilitas", 38, 13f)
+        btnAccess = makeButton("Aktifkan Aksesibilitas", 38, 12.5f)
         btnAccess.setOnClickListener { openAccessibilitySettings() }
         side.addView(btnAccess, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         // Status usage access (tombol pengaturan hanya tampil bila belum aktif).
         side.addView(statusCard("Akses penggunaan", false))
-        btnSideUsage = makeButton("Pengaturan Usage Access", 38, 13f)
+        btnSideUsage = makeButton("Pengaturan Usage Access", 38, 12.5f)
         btnSideUsage.setOnClickListener { openUsageAccessSettings() }
         side.addView(btnSideUsage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
 
         btnUpdate = makeButton("Cek update", 36, 12f)
         btnUpdate.setOnClickListener { manualCheckUpdate() }
-        side.addView(btnUpdate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        side.addView(btnUpdate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
         // Insets system bar + notch diterapkan lewat listener; padding bawah ada di grid & panel.
         root.setOnApplyWindowInsetsListener { v, insets ->
@@ -498,17 +520,22 @@ class MainActivity : AppCompatActivity() {
     private fun statusCard(title: String, accessibility: Boolean): View {
         val card = LinearLayout(this)
         card.orientation = LinearLayout.VERTICAL
-        card.setPadding(dp(10), dp(6), dp(10), dp(6))
-        card.background = roundedBg(ContextCompat.getColor(this, R.color.panel_strong), 14)
-        card.addView(textView(title, 13f, R.color.text, bold = true))
-        val status = textView("", 12f, R.color.text_dim)
+        card.setPadding(dp(12), dp(8), dp(12), dp(8))
+        card.background = roundedBg(
+            ContextCompat.getColor(this, R.color.panel_strong),
+            16,
+            ContextCompat.getColor(this, R.color.outline)
+        )
+        card.addView(textView(title, 12.5f, R.color.text, bold = true))
+        val status = textView("", 11.5f, R.color.text_dim)
         status.maxLines = 1
         status.ellipsize = TextUtils.TruncateAt.END
+        status.setPadding(0, dp(2), 0, 0)
         card.addView(status)
         if (accessibility) sideAccessibility = status else sideUsage = status
         return card.apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(8)
+                topMargin = dp(10)
             }
         }
     }
