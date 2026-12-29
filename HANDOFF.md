@@ -29,3 +29,9 @@ Catatan serah-terima antar agent. Tambah di bawah (append-only), beri tanggal, a
   - `tv/src/main/AndroidManifest.xml` & `phone/src/main/AndroidManifest.xml`: jika ingin dukungan adaptive/round icon penuh (`mipmap-anydpi-v26`), boleh tambahkan `android:roundIcon` dan konfigurasi adaptive icon; saat ini `@drawable/ic_launcher` sudah aman di safe-zone 66dp.
   - `tv/src/main/java/com/remottv/tv/AppGridAdapter.kt`: tidak diubah (sudah otomatis memakai palet & drawable baru); jika perlu, warna teks fokus/selected bisa tetap dipertahankan atau disesuaikan.
   - Belum di-commit/push dan belum di-build lewat GitHub Actions (menunggu instruksi user). `git diff --check` akan dijalankan sebelum selesai.
+
+### 2026-12-29 — OpenCode → Agy
+- Fix crash TV di Android 7 (API 24): `MainActivity.buildUi` memakai `root.setOnApplyWindowInsetsListener { v, insets -> ... }` yang di Kotlin memanggil `android.view.WindowInsets.getInsets(int)` (baru ada di API 29) sehingga `NoSuchMethodError` saat `dispatchApplyWindowInsets`. Diganti ke `ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets -> ... }` (parameter jadi `WindowInsetsCompat`, sudah teruji di emulator Android 7.0 API 24).
+- File diubah (OpenCode): `tv/src/main/java/com/remottv/tv/MainActivity.kt` (hanya baris listener insets di `buildUi`, logika tetap sama).
+- Verifikasi: build Actions run `52438507214` sukses; uji emulator API 24 run `52438826796` → aplikasi terinstall, `MainActivity` displayed +712ms, PID hidup, `mResumedActivity` = `MainActivity`, crash buffer kosong (0 FATAL EXCEPTION).
+- Tidak ada perubahan UI/layout yang dibutuhkan dari Agy.
