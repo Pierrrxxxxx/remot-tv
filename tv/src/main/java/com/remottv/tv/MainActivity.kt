@@ -502,7 +502,9 @@ class MainActivity : AppCompatActivity() {
         side.addView(btnUpdate, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
 
         // Insets system bar + notch diterapkan lewat listener; padding bawah ada di grid & panel.
-        root.setOnApplyWindowInsetsListener { v, insets ->
+        // Wajib lewat ViewCompat agar parameter insets adalah WindowInsetsCompat (aman di API 24-28),
+        // bukan android.view.WindowInsets platform yang getInsets(int)-nya baru ada API 29.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
